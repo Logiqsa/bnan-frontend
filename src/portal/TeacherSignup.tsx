@@ -66,8 +66,10 @@ import { egyptianGradeLanguage } from "@/lib/egyptianGradeLanguage";
 import AccountVerification from "@/components/AccountVerification";
 import {
   restoreTeacherSignupDraft,
+  restoreTeacherSignupPassword,
   serializeTeacherSignupDraft,
   TEACHER_SIGNUP_DRAFT_KEY,
+  TEACHER_SIGNUP_PASSWORD_KEY,
   TEACHER_SIGNUP_PERSISTENT_DRAFT_KEY,
   type TeacherSignupDraftData,
   type TeacherSignupValueField,
@@ -109,8 +111,8 @@ export default function TeacherSignup() {
   const [idempotencyKey] = useState(
     () => savedDraft.idempotencyKey || crypto.randomUUID(),
   );
-  // Browsers do not allow restoring File inputs. Return to the documents step
-  // after a reload, while keeping every serializable answer and selection.
+  // File inputs cannot be restored by browsers, so do not restore beyond the
+  // documents step. The password is kept only for this browser tab/session.
   const [step, setStep] = useState(() =>
     Math.min(Math.max(savedDraft.step ?? 0, 0), 1),
   );
@@ -123,7 +125,7 @@ export default function TeacherSignup() {
   }));
   // Keep the password in memory for the lifetime of this mounted signup flow.
   // It must not be persisted in either browser storage draft.
-  const [password, setPassword] = useState("");
+  const [password, setPassword] = useState(restoreTeacherSignupPassword);
   const [files, setFiles] = useState<Record<string, File | null>>({});
   const [busy, setBusy] = useState(false);
   const [preparingFiles, setPreparingFiles] = useState(false);
@@ -228,6 +230,15 @@ export default function TeacherSignup() {
     activeGrade,
     additionalCurriculums,
   ]);
+
+  useEffect(() => {
+    try {
+      if (password) sessionStorage.setItem(TEACHER_SIGNUP_PASSWORD_KEY, password);
+      else sessionStorage.removeItem(TEACHER_SIGNUP_PASSWORD_KEY);
+    } catch {
+      // Storage may be unavailable in strict private-browsing modes.
+    }
+  }, [password]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -556,6 +567,7 @@ export default function TeacherSignup() {
       diagnosticPhase = "success-handling";
       try {
         sessionStorage.removeItem(TEACHER_SIGNUP_DRAFT_KEY);
+        sessionStorage.removeItem(TEACHER_SIGNUP_PASSWORD_KEY);
         localStorage.removeItem(TEACHER_SIGNUP_PERSISTENT_DRAFT_KEY);
       } catch {
         // Storage cleanup failure must not block successful registration.
@@ -1643,7 +1655,9 @@ export default function TeacherSignup() {
                   />
                 </div>
                 <p className="mt-3 text-sm leading-6 text-navy/80">
-                  جاري رفع الملفات، يرجى عدم إغلاق الصفحة
+                  {uploadProgress >= 100
+                    ? "تم رفع الملفات، جاري انتظار تأكيد الخادم..."
+                    : "جاري رفع الملفات، يرجى عدم إغلاق الصفحة"}
                 </p>
               </div>
             )}
@@ -1682,7 +1696,9 @@ export default function TeacherSignup() {
                       <Loader2 className="h-4 w-4 ml-2 animate-spin" />
                       {preparingFiles
                         ? "جاري تجهيز الملفات..."
-                        : "جاري رفع الملفات والإرسال..."}
+                        : uploadProgress !== null && uploadProgress >= 100
+                          ? "جاري تأكيد التسجيل..."
+                          : "جاري رفع الملفات والإرسال..."}
                     </>
                   ) : (
                     "إرسال طلب التسجيل"

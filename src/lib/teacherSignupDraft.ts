@@ -1,5 +1,6 @@
 export const TEACHER_SIGNUP_DRAFT_KEY = "bnan_teacher_signup_draft";
 export const TEACHER_SIGNUP_PERSISTENT_DRAFT_KEY = "bnan_teacher_signup_persistent_draft";
+export const TEACHER_SIGNUP_PASSWORD_KEY = "bnan_teacher_signup_password";
 export const TEACHER_SIGNUP_DRAFT_VERSION = 1;
 export const TEACHER_SIGNUP_DRAFT_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 
@@ -154,4 +155,12 @@ export const restoreTeacherSignupDraft = (now = Date.now()): TeacherSignupDraftD
     }
   }
   return emptyTeacherSignupDraft();
+};
+
+export const restoreTeacherSignupPassword = (): string => {
+  try {
+    return sessionStorage.getItem(TEACHER_SIGNUP_PASSWORD_KEY) || "";
+  } catch {
+    return "";
+  }
 };

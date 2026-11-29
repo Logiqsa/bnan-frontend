@@ -36,6 +36,7 @@ vi.mock("@/lib/compress-upload-image", () => ({
 
 const draftKey = "bnan_teacher_signup_draft";
 const persistentDraftKey = "bnan_teacher_signup_persistent_draft";
+const passwordDraftKey = "bnan_teacher_signup_password";
 const password = "CurrentPassword123!";
 const file = (name: string, type = "application/pdf") => new File(["content"], name, { type });
 
@@ -152,6 +153,18 @@ describe("TeacherSignup password flow", () => {
     const body = mocks.registerTeacher.mock.calls[0][0] as FormData;
     expect(body.has("password")).toBe(true);
     expect(body.get("password")).toBe(password);
+  });
+
+  it("restores the password after reload within the same browser tab", () => {
+    const stored = JSON.parse(sessionStorage.getItem(draftKey) || "{}");
+    stored.data.step = 0;
+    sessionStorage.setItem(draftKey, JSON.stringify(stored));
+    sessionStorage.setItem(passwordDraftKey, password);
+
+    render(<MemoryRouter><TeacherSignup /></MemoryRouter>);
+
+    expect(screen.getByLabelText("كلمة المرور *")).toHaveValue(password);
+    expect(screen.getByLabelText("الاسم الكامل *")).toHaveValue("Teacher Name");
   });
 
   it("reports a network error", async () => {

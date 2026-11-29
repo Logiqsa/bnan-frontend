@@ -3,6 +3,7 @@ import { API_BASE_URL, ApiError, apiRequest, refreshAccessToken, tokenStore } fr
 import type { AuthResponse, CourseStudentRegisterBody, CourseStudentRegistrationResponse, DirectRegisterBody, RegisterParentBody, RegistrationResponse } from "./types";
 
 const apiLanguage = () => localStorage.getItem("bnan_language") === "en" ? "en" : "ar";
+const TEACHER_REGISTRATION_TIMEOUT_MS = 120_000;
 
 const errorText = (value: unknown): string => {
   if (typeof value === "string") return value.trim();
@@ -37,6 +38,10 @@ async function registerTeacher(
       `${API_BASE_URL}/auth/register-teacher`,
       body,
       {
+        // A retry is safe because this request carries a stable idempotency key.
+        // Do not leave the signup UI spinning forever if the upload or server
+        // response stalls.
+        timeout: TEACHER_REGISTRATION_TIMEOUT_MS,
         headers: {
           ...(token ? { Authorization: `Bearer ${token}` } : {}),
           lang: apiLanguage(),

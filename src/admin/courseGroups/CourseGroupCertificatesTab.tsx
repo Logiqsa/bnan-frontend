@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { Award, Eye, FileText, Loader2, Search, Send } from "lucide-react";
+import { Award, Eye, FileText, Loader2, Search, Send, Trash2 } from "lucide-react";
 import { coursesApi, type CourseEnrollment, type CourseGroupCertificate } from "@/api/coursesApi";
 import { certificateFilesApi } from "@/api/certificateFilesApi";
 import { useProtectedCertificateFile } from "@/hooks/useProtectedCertificateFile";
@@ -9,7 +9,7 @@ import { courseError, refName } from "@/lib/courseUi";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 
 const refId = (value: unknown): string => {
@@ -131,7 +131,10 @@ export default function CourseGroupCertificatesTab({
   const createAll = useMutation({ mutationFn: () => coursesApi.createGroupCertificateDrafts(groupId), onSuccess: (data) => { setCertificates(data); toast.success("تم إنشاء الشهادات كمسودات"); }, onError: (error) => toast.error(courseError(error)) });
   const issueAll = useMutation({ mutationFn: () => coursesApi.issueGroupCertificates(groupId), onSuccess: (data) => { setCertificates(data); toast.success("تم إصدار الشهادات وإرسالها للطلاب"); }, onError: (error) => toast.error(courseError(error)) });
   const issueOne = useMutation({ mutationFn: (enrollmentId: string) => coursesApi.issueGroupStudentCertificate(groupId, enrollmentId), onSuccess: (data) => { setCertificates(data); toast.success("تم إصدار شهادة الطالب"); }, onError: (error) => toast.error(courseError(error)) });
-  const busy = createAll.isPending || issueAll.isPending || issueOne.isPending;
+  const [confirmDelete, setConfirmDelete] = useState<{ certificateId: string; name: string } | "all" | null>(null);
+  const deleteOne = useMutation({ mutationFn: (id: string) => coursesApi.deleteGroupDraftCertificate(groupId, id), onSuccess: (data) => { setCertificates(data); setConfirmDelete(null); toast.success("تم حذف الشهادة المسودة"); }, onError: (error) => toast.error(courseError(error)) });
+  const deleteAll = useMutation({ mutationFn: () => coursesApi.deleteGroupDraftCertificates(groupId), onSuccess: (data) => { setCertificates(data); setConfirmDelete(null); toast.success("تم حذف كل الشهادات المسودة"); }, onError: (error) => toast.error(courseError(error)) });
+  const busy = createAll.isPending || issueAll.isPending || issueOne.isPending || deleteOne.isPending || deleteAll.isPending;
 
   return (
     <div className="space-y-4">
@@ -152,6 +155,9 @@ export default function CourseGroupCertificatesTab({
           </Button>
           <Button size="sm" disabled={!draftCount || busy} onClick={() => issueAll.mutate()}>
             {issueAll.isPending ? <Loader2 className="me-2 h-4 w-4 animate-spin" /> : <Send className="me-2 h-4 w-4" />}إصدار كل المسودات ({draftCount})
+          </Button>
+          <Button size="sm" variant="destructive" disabled={!draftCount || busy} onClick={() => setConfirmDelete("all")}>
+            <Trash2 className="me-2 h-4 w-4" />حذف كل المسودات
           </Button>
         </div>
       </div>
@@ -191,6 +197,11 @@ export default function CourseGroupCertificatesTab({
                             <Eye className="me-2 h-4 w-4" />عرض
                           </Button>
                         )}
+                        {certificate?.status === "draft" && (
+                          <Button size="sm" variant="ghost" className="text-destructive hover:bg-destructive/10 hover:text-destructive" disabled={busy} aria-label={`حذف مسودة شهادة ${name}`} onClick={() => setConfirmDelete({ certificateId: certificateId(certificate), name })}>
+                            <Trash2 className="me-2 h-4 w-4" />حذف
+                          </Button>
+                        )}
                       </div>
                     </TableCell>
                   </TableRow>
@@ -202,6 +213,23 @@ export default function CourseGroupCertificatesTab({
           </Table>
         </div>
       )}
+
+      <Dialog open={!!confirmDelete} onOpenChange={(open) => !open && !deleteOne.isPending && !deleteAll.isPending && setConfirmDelete(null)}>
+        <DialogContent dir="rtl">
+          <DialogHeader><DialogTitle>تأكيد حذف {confirmDelete === "all" ? "كل المسودات" : "الشهادة المسودة"}</DialogTitle></DialogHeader>
+          <p className="text-sm text-muted-foreground">
+            {confirmDelete === "all"
+              ? `سيتم حذف ${draftCount} شهادة مسودة في هذه المجموعة. الشهادات الصادرة لن تتأثر.`
+              : `سيتم حذف مسودة شهادة ${confirmDelete?.name || "الطالب"}. يمكنك إنشاؤها مرة أخرى لاحقًا.`}
+          </p>
+          <DialogFooter>
+            <Button variant="outline" disabled={deleteOne.isPending || deleteAll.isPending} onClick={() => setConfirmDelete(null)}>إلغاء</Button>
+            <Button variant="destructive" disabled={deleteOne.isPending || deleteAll.isPending} onClick={() => { if (confirmDelete === "all") deleteAll.mutate(); else if (confirmDelete) deleteOne.mutate(confirmDelete.certificateId); }}>
+              {(deleteOne.isPending || deleteAll.isPending) ? <Loader2 className="me-2 h-4 w-4 animate-spin" /> : <Trash2 className="me-2 h-4 w-4" />}تأكيد الحذف
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       <CertificateViewerDialog certificate={viewing?.certificate || null} studentName={viewing?.name || ""} onClose={() => setViewing(null)} />
     </div>

@@ -30,8 +30,8 @@ const certificateId = (certificate: CourseGroupCertificate) => certificate.id ||
 const dateLabel = (value?: string) => (value ? new Date(value).toLocaleDateString("ar-EG", { dateStyle: "medium" }) : "—");
 
 function CertificateStatusBadge({ certificate }: { certificate?: CourseGroupCertificate }) {
-  if (!certificate) return <Badge variant="outline" className="text-muted-foreground">لم تُصدر</Badge>;
-  if (certificate.status === "issued") return <Badge className="bg-emerald-600 hover:bg-emerald-600">تم الإصدار</Badge>;
+  if (!certificate) return <Badge variant="outline" className="text-muted-foreground">بدون شهادة</Badge>;
+  if (certificate.status === "issued") return <Badge className="bg-emerald-600 hover:bg-emerald-600">تم الإرسال</Badge>;
   if (certificate.status === "draft") return <Badge variant="secondary">مسودة</Badge>;
   return <Badge variant="destructive">ملغاة</Badge>;
 }
@@ -70,7 +70,7 @@ function CertificateViewerDialog({ certificate, studentName, onClose }: { certif
             <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
               <CertificateStatusBadge certificate={certificate} />
               <span className="text-muted-foreground">رقم الشهادة: <span className="font-mono text-foreground">{certificate.certificateNumber}</span></span>
-              {certificate.issuedAt && <span className="text-muted-foreground">تاريخ الإصدار: {dateLabel(certificate.issuedAt)}</span>}
+              {certificate.issuedAt && <span className="text-muted-foreground">تاريخ الإرسال: {dateLabel(certificate.issuedAt)}</span>}
             </div>
             {certificate.previewImagePath ? (
               preview.isLoading ? (
@@ -129,17 +129,18 @@ export default function CourseGroupCertificatesTab({
   const missingCount = students.filter((item) => !byRecipient.has(enrollmentUserId(item))).length;
 
   const createAll = useMutation({ mutationFn: () => coursesApi.createGroupCertificateDrafts(groupId), onSuccess: (data) => { setCertificates(data); toast.success("تم إنشاء الشهادات كمسودات"); }, onError: (error) => toast.error(courseError(error)) });
-  const issueAll = useMutation({ mutationFn: () => coursesApi.issueGroupCertificates(groupId), onSuccess: (data) => { setCertificates(data); toast.success("تم إصدار الشهادات وإرسالها للطلاب"); }, onError: (error) => toast.error(courseError(error)) });
-  const issueOne = useMutation({ mutationFn: (enrollmentId: string) => coursesApi.issueGroupStudentCertificate(groupId, enrollmentId), onSuccess: (data) => { setCertificates(data); toast.success("تم إصدار شهادة الطالب"); }, onError: (error) => toast.error(courseError(error)) });
+  const issueAll = useMutation({ mutationFn: () => coursesApi.issueGroupCertificates(groupId), onSuccess: (data) => { setCertificates(data); toast.success("تم إرسال الشهادات للطلاب"); }, onError: (error) => toast.error(courseError(error)) });
+  const draftOne = useMutation({ mutationFn: (enrollmentId: string) => coursesApi.createGroupStudentCertificateDraft(groupId, enrollmentId), onSuccess: (data) => { setCertificates(data); toast.success("تم إنشاء مسودة الشهادة"); }, onError: (error) => toast.error(courseError(error)) });
+  const issueOne = useMutation({ mutationFn: (enrollmentId: string) => coursesApi.issueGroupStudentCertificate(groupId, enrollmentId), onSuccess: (data) => { setCertificates(data); toast.success("تم إرسال الشهادة للطالب"); }, onError: (error) => toast.error(courseError(error)) });
   const [confirmDelete, setConfirmDelete] = useState<{ certificateId: string; name: string } | "all" | null>(null);
   const deleteOne = useMutation({ mutationFn: (id: string) => coursesApi.deleteGroupDraftCertificate(groupId, id), onSuccess: (data) => { setCertificates(data); setConfirmDelete(null); toast.success("تم حذف الشهادة المسودة"); }, onError: (error) => toast.error(courseError(error)) });
   const deleteAll = useMutation({ mutationFn: () => coursesApi.deleteGroupDraftCertificates(groupId), onSuccess: (data) => { setCertificates(data); setConfirmDelete(null); toast.success("تم حذف كل الشهادات المسودة"); }, onError: (error) => toast.error(courseError(error)) });
-  const busy = createAll.isPending || issueAll.isPending || issueOne.isPending || deleteOne.isPending || deleteAll.isPending;
+  const busy = createAll.isPending || issueAll.isPending || draftOne.isPending || issueOne.isPending || deleteOne.isPending || deleteAll.isPending;
 
   return (
     <div className="space-y-4">
       <div className="grid gap-3 sm:grid-cols-3">
-        <div className="rounded-lg border bg-emerald-50 p-3 dark:bg-emerald-950/30"><p className="text-xs text-muted-foreground">تم الإصدار</p><p className="text-2xl font-bold text-emerald-700 dark:text-emerald-400">{issuedCount}</p></div>
+        <div className="rounded-lg border bg-emerald-50 p-3 dark:bg-emerald-950/30"><p className="text-xs text-muted-foreground">تم الإرسال</p><p className="text-2xl font-bold text-emerald-700 dark:text-emerald-400">{issuedCount}</p></div>
         <div className="rounded-lg border bg-muted/30 p-3"><p className="text-xs text-muted-foreground">مسودات</p><p className="text-2xl font-bold">{draftCount}</p></div>
         <div className="rounded-lg border bg-muted/30 p-3"><p className="text-xs text-muted-foreground">بدون شهادة</p><p className="text-2xl font-bold">{missingCount}</p></div>
       </div>
@@ -154,7 +155,7 @@ export default function CourseGroupCertificatesTab({
             {createAll.isPending ? <Loader2 className="me-2 h-4 w-4 animate-spin" /> : <Award className="me-2 h-4 w-4" />}إنشاء مسودات للكل
           </Button>
           <Button size="sm" disabled={!draftCount || busy} onClick={() => issueAll.mutate()}>
-            {issueAll.isPending ? <Loader2 className="me-2 h-4 w-4 animate-spin" /> : <Send className="me-2 h-4 w-4" />}إصدار كل المسودات ({draftCount})
+            {issueAll.isPending ? <Loader2 className="me-2 h-4 w-4 animate-spin" /> : <Send className="me-2 h-4 w-4" />}إرسال كل المسودات ({draftCount})
           </Button>
           <Button size="sm" variant="destructive" disabled={!draftCount || busy} onClick={() => setConfirmDelete("all")}>
             <Trash2 className="me-2 h-4 w-4" />حذف كل المسودات
@@ -173,13 +174,14 @@ export default function CourseGroupCertificatesTab({
               <TableRow>
                 <TableHead className="text-start">الطالب</TableHead>
                 <TableHead className="text-start">حالة الشهادة</TableHead>
-                <TableHead className="text-start">تاريخ الإصدار</TableHead>
+                <TableHead className="text-start">تاريخ الإرسال</TableHead>
                 <TableHead className="text-start">الإجراءات</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {rows.length ? rows.map(({ enrollment, name, certificate }) => {
-                const issuing = issueOne.isPending && issueOne.variables === enrollment.id;
+                const drafting = draftOne.isPending && draftOne.variables === enrollment.id;
+                const sending = issueOne.isPending && issueOne.variables === enrollment.id;
                 return (
                   <TableRow key={enrollment.id}>
                     <TableCell className="font-medium">{name}</TableCell>
@@ -187,9 +189,14 @@ export default function CourseGroupCertificatesTab({
                     <TableCell className="whitespace-nowrap text-sm text-muted-foreground">{dateLabel(certificate?.issuedAt)}</TableCell>
                     <TableCell>
                       <div className="flex flex-wrap gap-2">
-                        {certificate?.status !== "issued" && (
+                        {!certificate && (
+                          <Button size="sm" variant="outline" disabled={busy} onClick={() => draftOne.mutate(enrollment.id)}>
+                            {drafting ? <Loader2 className="me-2 h-4 w-4 animate-spin" /> : <Award className="me-2 h-4 w-4" />}إنشاء مسودة
+                          </Button>
+                        )}
+                        {certificate?.status === "draft" && (
                           <Button size="sm" disabled={busy} onClick={() => issueOne.mutate(enrollment.id)}>
-                            {issuing ? <Loader2 className="me-2 h-4 w-4 animate-spin" /> : <Send className="me-2 h-4 w-4" />}إصدار الشهادة
+                            {sending ? <Loader2 className="me-2 h-4 w-4 animate-spin" /> : <Send className="me-2 h-4 w-4" />}إرسال الشهادة
                           </Button>
                         )}
                         {certificate && (

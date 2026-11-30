@@ -496,6 +496,8 @@ export const coursesApi = {
     (await apiRequest<Envelope<CourseGroupCertificate[]>>(`/admin/courses/groups/${encodeURIComponent(groupId)}/certificates/drafts`, { method: "DELETE" })).data,
   deleteGroupDraftCertificate: async (groupId: string, certificateId: string) =>
     (await apiRequest<Envelope<CourseGroupCertificate[]>>(`/admin/courses/groups/${encodeURIComponent(groupId)}/certificates/${encodeURIComponent(certificateId)}`, { method: "DELETE" })).data,
+  createGroupStudentCertificateDraft: async (groupId: string, enrollmentId: string) =>
+    (await apiRequest<Envelope<CourseGroupCertificate[]>>(`/admin/courses/groups/${encodeURIComponent(groupId)}/enrollments/${encodeURIComponent(enrollmentId)}/certificate/draft`, { method: "POST" })).data,
   issueGroupStudentCertificate: async (groupId: string, enrollmentId: string) =>
     (await apiRequest<Envelope<CourseGroupCertificate[]>>(`/admin/courses/groups/${encodeURIComponent(groupId)}/enrollments/${encodeURIComponent(enrollmentId)}/certificate/issue`, { method: "POST" })).data,
   revoke: async (id: string, status: "cancelled" | "refunded" | "removed") =>

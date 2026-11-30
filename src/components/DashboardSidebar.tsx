@@ -291,6 +291,12 @@ export const roleNavItems: Record<string, NavItem[]> = {
       path: "/portal/teacher/enrolled-courses",
     },
     {
+      label: "شهاداتي",
+      labelEn: "My certificates",
+      icon: Award,
+      path: "/portal/teacher/certificates",
+    },
+    {
       label: "جدول الحصص",
       labelEn: "Lesson schedule",
       icon: Calendar,
@@ -419,6 +425,12 @@ export const roleNavItems: Record<string, NavItem[]> = {
       labelEn: "Children schedules",
       icon: Calendar,
       path: "/portal/parent/schedule",
+    },
+    {
+      label: "الشهادات",
+      labelEn: "Certificates",
+      icon: Award,
+      path: "/portal/parent/certificates",
     },
   ],
   supervisor: [
@@ -705,7 +717,7 @@ const SidebarContent = ({
       "/portal/student/subscriptions", "/portal/student/notifications", "/portal/student/messages",
       "/portal/student/subject-requests", "/portal/student/change-requests",
     ]),
-    parent: new Set(["/portal/parent/schedule"]),
+    parent: new Set(["/portal/parent/schedule", "/portal/parent/certificates"]),
     supervisor: new Set([
       "/portal/supervisor/classrooms", "/portal/supervisor/schedule", "/portal/supervisor/messages",
     ]),

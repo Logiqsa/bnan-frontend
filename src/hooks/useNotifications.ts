@@ -61,6 +61,7 @@ const teacherNotificationRoutes: Record<string, string> = {
   classroom_details: "/portal/teacher/courses",
   courses: "/portal/teacher/courses",
   teacher_salary: "/portal/teacher/payroll",
+  certificates: "/portal/teacher/certificates",
   teacher_assignments: "/portal/teacher/classrooms",
   weekly_plan: "/portal/teacher/classrooms",
 };
@@ -145,6 +146,7 @@ const resourceNotificationLink = (notification: Notification, role: PortalRole) 
     return routes[model];
   }
   if (role === "teacher") {
+    if (model === "certificate") return "/portal/teacher/certificates";
     if (model === "assignment") return `/portal/teacher/assignments/${id}`;
     if (model === "classroom") return `/portal/teacher/classrooms/${id}`;
   }
@@ -345,6 +347,11 @@ export const notificationLink = (
     }
     return (typeof target === "string" ? studentNotificationRoutes[target] : undefined)
       || resourceNotificationLink(notification, role);
+  }
+  if (role === "parent") {
+    if (target === "certificates" || target === "parent_child_certificates" || notification.resource?.model?.toLowerCase() === "certificate") {
+      return "/portal/parent/certificates";
+    }
   }
   return undefined;
 };

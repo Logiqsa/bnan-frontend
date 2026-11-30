@@ -205,6 +205,7 @@ export default function App() {
                     <Route path="/portal/forgot-password" element={<ForgotPassword />} />
                     <Route path="/portal/parent-app" element={<Navigate to="/portal/parent/schedule" replace />} />
                     <Route path="/portal/parent/schedule" element={<PortalGuard role="parent"><ParentSchedule /></PortalGuard>} />
+                    <Route path="/portal/parent/certificates" element={<PortalGuard role="parent"><StudentCertificates /></PortalGuard>} />
                     <Route
                       path="/portal/teacher/signup"
                       element={<TeacherSignup />}
@@ -287,6 +288,7 @@ export default function App() {
                       element={<PortalGuard role="teacher"><TeacherCourses /></PortalGuard>}
                     />
                     <Route path="/portal/teacher/enrolled-courses" element={<PortalGuard role="teacher"><MyCourses /></PortalGuard>} />
+                    <Route path="/portal/teacher/certificates" element={<PortalGuard role="teacher"><StudentCertificates /></PortalGuard>} />
                     <Route path="/portal/teacher/enrolled-courses/:enrollmentId" element={<PortalGuard role="teacher"><CourseEnrollmentDetail /></PortalGuard>} />
                     <Route
                       path="/portal/teacher/courses/:courseId"

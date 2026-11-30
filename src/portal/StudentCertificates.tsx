@@ -39,12 +39,15 @@ function ModernCertificateCard({ certificate }: { certificate: ModernStudentCert
   const locale = isArabic ? "ar-EG-u-ca-gregory" : "en-US-u-ca-gregory";
   const period = periodText(certificate.period, locale);
   const issuedAt = dateText(certificate.issuedAt, locale);
-  const supported = certificate.certificateType === "student_monthly" || certificate.certificateType === "course_completion";
-  const title = certificate.certificateType === "course_completion"
-    ? pick("شهادة إتمام دورة", "Course completion certificate")
-    : certificate.certificateType === "student_monthly"
-      ? pick("شهادة التقييم الشهري", "Monthly certificate")
-      : pick("نوع شهادة غير مدعوم", "Unsupported certificate type");
+  const titles: Record<string, string> = {
+    course_completion: pick("شهادة إتمام دورة", "Course completion certificate"),
+    student_monthly: pick("شهادة التقييم الشهري", "Monthly certificate"),
+    ideal_teacher: pick("شهادة المعلم المثالي", "Ideal teacher certificate"),
+    general_teacher: pick("شهادة شكر وتقدير", "Appreciation certificate"),
+    ideal_supervisor: pick("شهادة المشرف المثالي", "Ideal supervisor certificate"),
+  };
+  const supported = certificate.certificateType in titles;
+  const title = titles[certificate.certificateType] || pick("نوع شهادة غير مدعوم", "Unsupported certificate type");
 
   const openPdf = async () => {
     const popup = window.open("about:blank", "_blank");
@@ -87,7 +90,7 @@ function ModernCertificateCard({ certificate }: { certificate: ModernStudentCert
     </CardHeader>
     <CardContent className="space-y-4">
       <dl className="grid gap-3 rounded-xl bg-muted/40 p-4 sm:grid-cols-2">
-        {certificate.recipientSnapshot?.fullName && <div><dt className="text-xs text-muted-foreground">{pick("اسم الطالب", "Student")}</dt><dd className="mt-1 break-words font-semibold">{certificate.recipientSnapshot.fullName}</dd></div>}
+        {certificate.recipientSnapshot?.fullName && <div><dt className="text-xs text-muted-foreground">{pick("الاسم", "Name")}</dt><dd className="mt-1 break-words font-semibold">{certificate.recipientSnapshot.fullName}</dd></div>}
         {period && <div><dt className="text-xs text-muted-foreground">{pick("الفترة", "Period")}</dt><dd className="mt-1 font-semibold">{period}</dd></div>}
         {certificate.academicContext?.curriculumNameSnapshot && <div><dt className="text-xs text-muted-foreground">{pick("المنهج", "Curriculum")}</dt><dd className="mt-1 break-words font-semibold">{certificate.academicContext.curriculumNameSnapshot}</dd></div>}
         {certificate.academicContext?.gradeNameSnapshot && <div><dt className="text-xs text-muted-foreground">{pick("الصف", "Grade")}</dt><dd className="mt-1 break-words font-semibold">{certificate.academicContext.gradeNameSnapshot}</dd></div>}

@@ -133,7 +133,7 @@ const TeacherMessages = ({ mode = "teacher", embedded = false, classroomId }: Te
     (roomId: string) => {
       const room = roomItems.find((item) => item.id === roomId);
       if (
-        mode === "teacher" &&
+        (mode === "teacher" || mode === "admin") &&
         room?.type === "classroom" &&
         room.classroomId
       ) {
@@ -503,14 +503,14 @@ const TeacherMessages = ({ mode = "teacher", embedded = false, classroomId }: Te
                   )}
                   {selectedRoom?.type === "classroom" && selectedRoom.classroomId && (
                     <Button asChild size="sm" variant="outline" className="ms-auto shrink-0 gap-1.5">
-                      <Link to={`${mode === "supervisor" ? "/portal/supervisor/classrooms" : "/portal/teacher/classrooms"}/${encodeURIComponent(selectedRoom.classroomId)}?tab=schedule`}>
+                      <Link to={`${mode === "admin" ? "/admin/classrooms" : mode === "supervisor" ? "/portal/supervisor/classrooms" : "/portal/teacher/classrooms"}/${encodeURIComponent(selectedRoom.classroomId)}?tab=schedule`}>
                         <CalendarDays className="h-4 w-4" />
                         {pick("عرض جدول الفصل", "View classroom schedule")}
                       </Link>
                     </Button>
                   )}
                   </div>
-                  {mode === "teacher" && selectedRoom?.type === "classroom" && selectedRoom.classroomId && (
+                  {(mode === "teacher" || mode === "admin") && selectedRoom?.type === "classroom" && selectedRoom.classroomId && (
                     <ClassroomSessionActions
                       classroomId={selectedRoom.classroomId}
                       className="ms-auto"

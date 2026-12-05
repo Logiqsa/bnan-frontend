@@ -116,6 +116,25 @@ describe("CourseClassroomChat session controls", () => {
     expect(screen.queryByRole("button", { name: "ابدأ الحصة" })).not.toBeInTheDocument();
   });
 
+  it("lets an admin host a classroom session from the chat header", async () => {
+    mocks.user = { id: "admin-user", role: "admin" };
+    mocks.activeSession.mockResolvedValue(scheduled);
+    mocks.startSession.mockResolvedValue({
+      success: true,
+      data: { session: { _id: "session-1" }, teacherStartUrl: "https://zoom.example/start" },
+    });
+    renderChat();
+
+    fireEvent.click(await screen.findByRole("button", { name: "ابدأ الحصة" }));
+
+    await waitFor(() => expect(mocks.startSession).toHaveBeenCalledTimes(1));
+    expect(mocks.startSession).toHaveBeenCalledWith(
+      "classroom-1",
+      expect.objectContaining({ classroomSubjectId: "assignment-1" }),
+    );
+    expect(window.open).toHaveBeenCalledWith("https://zoom.example/start", "_blank", "noopener,noreferrer");
+  });
+
   it("starts checking the session window while the chat room is still loading", async () => {
     mocks.rooms.mockReturnValue(new Promise(() => undefined));
     mocks.activeSession.mockResolvedValue(scheduled);
@@ -222,12 +241,12 @@ describe("CourseClassroomChat session controls", () => {
     await waitFor(() => expect(screen.queryByRole("button", { name: "دخول الحصة" })).not.toBeInTheDocument());
   });
 
-  it("requests ending a live teacher session once and shows the waiting state", async () => {
+  it("ends a live teacher session once without leaving a waiting state", async () => {
     let current: Record<string, unknown> = live;
     mocks.activeSession.mockImplementation(() => Promise.resolve(current));
     mocks.endSession.mockImplementation(async () => {
-      current = { ...live, status: "awaiting_zoom_end" };
-      return { id: "session-1", status: "awaiting_zoom_end" };
+      current = { ...live, status: "ended" };
+      return { id: "session-1", status: "ended" };
     });
     renderChat();
 
@@ -237,6 +256,23 @@ describe("CourseClassroomChat session controls", () => {
 
     await waitFor(() => expect(mocks.endSession).toHaveBeenCalledWith("session-1"));
     expect(mocks.endSession).toHaveBeenCalledTimes(1);
-    expect(await screen.findByText("في انتظار تأكيد إنهاء الحصة...")).toBeInTheDocument();
+    expect(await screen.findByText("انتهت الحصة")).toBeInTheDocument();
+    expect(screen.queryByText("في انتظار تأكيد إنهاء الحصة...")).not.toBeInTheDocument();
+  });
+
+  it("lets an admin close a previously stuck ending session", async () => {
+    mocks.user = { id: "admin-user", role: "admin" };
+    let current: Record<string, unknown> = { ...live, status: "awaiting_zoom_end" };
+    mocks.activeSession.mockImplementation(() => Promise.resolve(current));
+    mocks.endSession.mockImplementation(async () => {
+      current = { ...live, status: "ended" };
+      return { id: "session-1", status: "ended" };
+    });
+    renderChat();
+
+    fireEvent.click(await screen.findByRole("button", { name: "إغلاق الحصة الآن" }));
+
+    await waitFor(() => expect(mocks.endSession).toHaveBeenCalledWith("session-1"));
+    expect(await screen.findByText("انتهت الحصة")).toBeInTheDocument();
   });
 });

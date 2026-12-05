@@ -59,8 +59,9 @@ export default function ClassroomSessionActions({
   const joinRequestRef = useRef(false);
   const teacherEntryRequestRef = useRef(false);
   const endRequestRef = useRef(false);
-  const canJoinAsStaff = user?.role === "admin" || user?.role === "supervisor";
-  const usesSessionControls = user?.role === "teacher" || user?.role === "student" || canJoinAsStaff;
+  const canHostSession = user?.role === "teacher" || user?.role === "admin";
+  const canJoinAsStaff = user?.role === "supervisor";
+  const usesSessionControls = canHostSession || user?.role === "student" || canJoinAsStaff;
   const sessionQueryKey = useMemo(
     () => ["classroom-session-actions", classroomId, user?.role] as const,
     [classroomId, user?.role],
@@ -97,7 +98,7 @@ export default function ClassroomSessionActions({
   };
 
   const startClassroomLesson = async () => {
-    if (user?.role !== "teacher" || !activeSession?.canStart || startingSession || startRequestRef.current) return;
+    if (!canHostSession || !activeSession?.canStart || startingSession || startRequestRef.current) return;
     const zoomWindow = reserveZoomWindow();
     startRequestRef.current = true;
     setStartingSession(true);
@@ -148,7 +149,7 @@ export default function ClassroomSessionActions({
 
   const openTeacherSession = async () => {
     if (
-      user?.role !== "teacher" ||
+      !canHostSession ||
       !activeSession?.sessionId ||
       !["starting", "live"].includes(activeSession.status) ||
       openingTeacherEntry ||
@@ -174,7 +175,7 @@ export default function ClassroomSessionActions({
   };
 
   const endClassroomLesson = async () => {
-    if (user?.role !== "teacher" || activeSession?.status !== "live" || !activeSession.sessionId || endingSession || endingRequested || endRequestRef.current) return;
+    if (!canHostSession || !["live", "awaiting_zoom_end"].includes(activeSession?.status || "") || !activeSession.sessionId || endingSession || endRequestRef.current) return;
     endRequestRef.current = true;
     setEndingSession(true);
     try {
@@ -195,22 +196,22 @@ export default function ClassroomSessionActions({
 
   return (
     <div className={`flex min-w-0 flex-wrap items-center gap-2 ${className}`}>
-      {user?.role === "teacher" && classroomSession.isPending && (
+      {canHostSession && classroomSession.isPending && (
         <Button size="sm" disabled aria-live="polite">
           <Loader2 className="me-1 h-4 w-4 animate-spin" />
           جاري التحقق من موعد الحصة...
         </Button>
       )}
-      {user?.role === "teacher" && activeSession?.status === "scheduled" && activeSession.canStart === true && (
+      {canHostSession && activeSession?.status === "scheduled" && activeSession.canStart === true && (
         <Button size="sm" disabled={startingSession} onClick={() => void startClassroomLesson()}>
           {startingSession ? <Loader2 className="me-1 h-4 w-4 animate-spin" /> : <Video className="me-1 h-4 w-4" />}
           {startingSession ? "جاري البدء..." : "ابدأ الحصة"}
         </Button>
       )}
-      {user?.role === "teacher" && activeSession?.status === "scheduled" && activeSession.startStatus === "NOT_OPEN" && (
+      {canHostSession && activeSession?.status === "scheduled" && activeSession.startStatus === "NOT_OPEN" && (
         <span className="text-xs text-muted-foreground">لم يحن موعد بدء الحصة بعد</span>
       )}
-      {user?.role === "teacher" && activeSession?.status === "starting" && (
+      {canHostSession && activeSession?.status === "starting" && (
         <>
           <span className="text-xs text-muted-foreground">تم تجهيز الحصة</span>
           <Button size="sm" disabled={openingTeacherEntry} onClick={() => void openTeacherSession()}>
@@ -219,7 +220,7 @@ export default function ClassroomSessionActions({
           </Button>
         </>
       )}
-      {user?.role === "teacher" && activeSession?.status === "live" && <>
+      {canHostSession && activeSession?.status === "live" && <>
         {liveStartedAt && <span className="inline-flex items-center gap-1 rounded-md bg-emerald-100 px-2 py-1 text-xs font-semibold text-emerald-800"><Timer className="h-3.5 w-3.5" />مدة الحصة <span dir="ltr">{formatDuration(liveStartedAt, clockNow)}</span></span>}
         <Button size="sm" disabled={openingTeacherEntry} onClick={() => void openTeacherSession()}>
           {openingTeacherEntry ? <Loader2 className="me-1 h-4 w-4 animate-spin" /> : <LogIn className="me-1 h-4 w-4" />}
@@ -230,10 +231,16 @@ export default function ClassroomSessionActions({
           {endingSession ? "جاري الإنهاء..." : "إنهاء الحصة"}
         </Button>}
       </>}
-      {user?.role === "teacher" && (activeSession?.status === "awaiting_zoom_end" || endingRequested) && (
-        <span className="inline-flex items-center gap-1 text-xs text-muted-foreground"><Loader2 className="h-3.5 w-3.5 animate-spin" />في انتظار تأكيد إنهاء الحصة...</span>
+      {canHostSession && activeSession?.sessionId && (activeSession.status === "awaiting_zoom_end" || endingRequested) && (
+        <>
+          <span className="text-xs text-muted-foreground">الحصة في انتظار الإغلاق</span>
+          <Button size="sm" variant="outline" disabled={endingSession} onClick={() => void endClassroomLesson()}>
+            {endingSession ? <Loader2 className="me-1 h-4 w-4 animate-spin" /> : <Square className="me-1 h-4 w-4" />}
+            {endingSession ? "جاري الإغلاق..." : "إغلاق الحصة الآن"}
+          </Button>
+        </>
       )}
-      {user?.role === "teacher" && ["ended", "completed"].includes(activeSession?.status || "") && (
+      {canHostSession && ["ended", "completed"].includes(activeSession?.status || "") && (
         <span className="text-xs text-muted-foreground">انتهت الحصة</span>
       )}
       {user?.role === "student" && activeSession?.status === "live" && activeSession.canJoin === true && (

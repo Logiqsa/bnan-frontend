@@ -63,7 +63,7 @@ export interface WeeklyZoomClassroomAssignment {
   cutoverState: string;
   assignmentVersion: number;
   meeting: { id: string; participantUrl: string; type: 3 | 8 } | null;
-  account: { id: string; name: string; hostFingerprint: string | null } | null;
+  account: { id: string; name: string; hostEmail: string; hostFingerprint: string | null } | null;
   reason: string | null;
 }
 

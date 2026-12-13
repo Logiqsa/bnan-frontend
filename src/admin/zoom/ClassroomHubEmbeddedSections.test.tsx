@@ -90,7 +90,7 @@ describe("Classroom Hub embedded Schedule and Zoom sections", () => {
     });
     mocks.getWeeklyAssignments.mockResolvedValue({ success: true, data: {
       classroom: { id: "c1", name: "فصل أول" },
-      slots: [{ assignmentId: "assignment-1", weeklySlotKey: "zws_1", slotId: "entry-1", day: "saturday", startTime: "09:00", endTime: "10:00", timezone: "Africa/Cairo", status: "ready", state: "ready", cutoverState: "active", assignmentVersion: 1, meeting: { id: "meeting-1", participantUrl: "https://zoom.example/j/123", type: 3 }, account: { id: "zoom-1", name: "Zoom 1", hostFingerprint: null }, reason: null }],
+      slots: [{ assignmentId: "assignment-1", weeklySlotKey: "zws_1", slotId: "entry-1", day: "saturday", startTime: "09:00", endTime: "10:00", timezone: "Africa/Cairo", status: "ready", state: "ready", cutoverState: "active", assignmentVersion: 1, meeting: { id: "meeting-1", participantUrl: "https://zoom.example/j/123", type: 3 }, account: { id: "zoom-1", name: "Zoom 1", hostEmail: "zoom1@example.com", hostFingerprint: null }, reason: null }],
     } });
 
     render(<LanguageProvider><MemoryRouter><ClassroomScheduleManagement classroomId="c1" embedded /></MemoryRouter></LanguageProvider>);
@@ -99,6 +99,7 @@ describe("Classroom Hub embedded Schedule and Zoom sections", () => {
     expect(screen.getByText("جاهز")).toBeInTheDocument();
     expect(screen.getByText("حساب Zoom:")).toBeInTheDocument();
     expect(screen.getByText("Zoom 1")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "إيميل حساب Zoom: zoom1@example.com" })).toBeInTheDocument();
   });
 
   it("keeps the Schedule route using the page layout", async () => {

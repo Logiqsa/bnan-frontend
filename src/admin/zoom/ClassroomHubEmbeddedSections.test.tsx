@@ -97,6 +97,8 @@ describe("Classroom Hub embedded Schedule and Zoom sections", () => {
 
     expect(await screen.findByRole("link", { name: "https://zoom.example/j/123" })).toHaveAttribute("href", "https://zoom.example/j/123");
     expect(screen.getByText("جاهز")).toBeInTheDocument();
+    expect(screen.getByText("حساب Zoom:")).toBeInTheDocument();
+    expect(screen.getByText("Zoom 1")).toBeInTheDocument();
   });
 
   it("keeps the Schedule route using the page layout", async () => {

@@ -30,6 +30,7 @@ interface AdminSearchableSelectProps {
   searchPlaceholder?: string;
   selectedOption?: AdminSearchableOption;
   onSearch?: (value: string) => void;
+  required?: boolean;
 }
 
 export default function AdminSearchableSelect({
@@ -49,6 +50,7 @@ export default function AdminSearchableSelect({
   searchPlaceholder,
   selectedOption,
   onSearch,
+  required = false,
 }: AdminSearchableSelectProps) {
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState("");
@@ -65,7 +67,7 @@ export default function AdminSearchableSelect({
   };
 
   return <div className="space-y-1">
-    <span className="text-sm font-medium leading-none">{label}</span>
+    <span className="text-sm font-medium leading-none">{label}{required && <span className="mr-1 text-destructive" aria-hidden="true">*</span>}</span>
     <Popover open={open} onOpenChange={(next) => { setOpen(next); if (!next) setSearch(""); }}>
       <PopoverTrigger asChild>
         <Button type="button" variant="outline" role="combobox" aria-label={label} aria-expanded={open} disabled={disabled || loading} className="h-10 w-full justify-between font-normal">

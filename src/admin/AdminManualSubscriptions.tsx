@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import DashboardLayout from "@/layouts/DashboardLayout";
 import { listAdminStudents, type AdminStudent } from "@/api/adminStudentsApi";
-import { listAdminParents } from "@/api/adminParentsApi";
+import { createAdminParent, listAdminParents } from "@/api/adminParentsApi";
 import { adminSubscriptionsApi } from "@/api/adminSubscriptionsApi";
 import { adminManualSubscriptionsApi, type ManualPaymentFields } from "@/api/adminManualSubscriptionsApi";
 import { catalogApi } from "@/api/catalogApi";
@@ -59,14 +59,15 @@ const initialPayment = (): ManualPaymentFields => ({ method: "bank_transfer", re
 
 export default function AdminManualSubscriptions() {
   const navigate = useNavigate();
-  const [tab, setTab] = useState("renew");
+  const [searchParams] = useSearchParams();
+  const [tab, setTab] = useState(searchParams.get("tab") === "new" ? "new" : "renew");
   const [busy, setBusy] = useState(false);
   const [payment, setPayment] = useState(initialPayment);
   const studentsQuery = useQuery({ queryKey: ["manual-students"], queryFn: () => listAdminStudents({ limit: 100, registrationStatus: "approved" }) });
   const parentsQuery = useQuery({ queryKey: ["manual-parents"], queryFn: () => listAdminParents({ limit: 100 }) });
   const curriculaQuery = useQuery({ queryKey: ["manual-curricula"], queryFn: () => catalogApi.curriculums() });
 
-  const [studentId, setStudentId] = useState("");
+  const [studentId, setStudentId] = useState(searchParams.get("studentId") || "");
   const selectedStudent = studentsQuery.data?.data.find((student) => student.id === studentId);
   const renewalCurriculumId = id(selectedStudent?.curriculum);
   const renewalPackagesQuery = useQuery({ queryKey: ["manual-renewal-packages", renewalCurriculumId], queryFn: () => catalogApi.packages(renewalCurriculumId, { isActive: true }), enabled: Boolean(renewalCurriculumId) });
@@ -76,6 +77,8 @@ export default function AdminManualSubscriptions() {
   const selectedRenewPackage = renewalPackagesQuery.data?.data.find((item) => item.id === renewPackageId);
 
   const [parentId, setParentId] = useState("");
+  const [parentMode, setParentMode] = useState<"existing" | "new">("existing");
+  const [newParent, setNewParent] = useState({ fullName: "", email: "", phone: "", whatsappNumber: "", password: "12345678" });
   const [curriculumId, setCurriculumId] = useState("");
   const [gradeId, setGradeId] = useState("");
   const [packageId, setPackageId] = useState("");
@@ -90,6 +93,7 @@ export default function AdminManualSubscriptions() {
   const requiresSubjectPackages = selectedCurriculum?.registrationMode === "gulf" && selectedPackage?.accessScope === "single_subject";
   const privatePackageOptions = (packagesQuery.data?.data || []).filter((item) => item.type === "hours" && item.accessScope === "single_subject" && (!selectedPackage?.currency || item.currency === selectedPackage.currency));
   const allSubjectPackagesSelected = !requiresSubjectPackages || subjectIds.every((subjectId) => Boolean(subjectPackageIds[subjectId]));
+  const newParentComplete = Object.values(newParent).every((value) => value.trim().length > 0) && newParent.password.length >= 8;
 
   useEffect(() => { setRenewPackageId(""); setSourceSubscriptionId(""); }, [studentId]);
   useEffect(() => { setGradeId(""); setPackageId(""); setSubjectIds([]); setSubjectPackageIds({}); }, [curriculumId]);
@@ -98,7 +102,7 @@ export default function AdminManualSubscriptions() {
     if (!requiresSubjectPackages || !packageId) return;
     setSubjectPackageIds((current) => Object.fromEntries(subjectIds.map((subjectId) => [subjectId, current[subjectId] || packageId])));
   }, [packageId, requiresSubjectPackages, subjectIds]);
-  const eligibleSubscriptions = useMemo(() => subscriptionsQuery.data?.data.filter((item) => selectedRenewPackage?.accessScope !== "single_subject" || item.accessScope === "single_subject") || [], [subscriptionsQuery.data, selectedRenewPackage]);
+  const eligibleSubscriptions = useMemo(() => subscriptionsQuery.data?.data.filter((item) => selectedRenewPackage?.accessScope !== "single_subject" || (item.accessScope === "single_subject" && Number(item.remainingHours || 0) <= 0 && item.status !== "cancelled")) || [], [subscriptionsQuery.data, selectedRenewPackage]);
 
   const resetPayment = () => setPayment(initialPayment());
   const submitRenewal = async (event: React.FormEvent) => {
@@ -113,10 +117,20 @@ export default function AdminManualSubscriptions() {
   const submitRegistration = async (event: React.FormEvent) => {
     event.preventDefault(); setBusy(true);
     try {
+      let resolvedParentId = parentId;
+      if (parentMode === "new") {
+        const createdParent = await createAdminParent(newParent);
+        if (!createdParent.id) throw new Error("PARENT_PROFILE_NOT_FOUND");
+        resolvedParentId = createdParent.id;
+        setParentId(createdParent.id);
+        setParentMode("existing");
+        await parentsQuery.refetch();
+        toast.success("تم إنشاء ولي الأمر وتفعيله.");
+      }
       const packageSelection = requiresSubjectPackages
         ? { items: subjectIds.map((subjectId) => ({ subjectId, packageId: subjectPackageIds[subjectId] })) }
         : { packageId };
-      const result = await adminManualSubscriptionsApi.register({ parentId, curriculum: curriculumId, ...packageSelection, student: { ...student, grade: gradeId, subjects: subjectIds } }, payment);
+      const result = await adminManualSubscriptionsApi.register({ parentId: resolvedParentId, curriculum: curriculumId, ...packageSelection, student: { ...student, grade: gradeId, subjects: subjectIds } }, payment);
       toast.success("تم إنشاء الطالب وتفعيل اشتراكه بنجاح.");
       setStudent({ fullName: "", email: "", password: "12345678" }); resetPayment(); await studentsQuery.refetch();
       const response = result.data as { studentId?: string; student?: string | { id?: string; _id?: string } };
@@ -135,7 +149,8 @@ export default function AdminManualSubscriptions() {
         <PaymentFields value={payment} onChange={setPayment}/><Button disabled={busy || !studentId || !renewPackageId || (selectedRenewPackage?.accessScope === "single_subject" && !sourceSubscriptionId)} type="submit">{busy ? "جارٍ التنفيذ..." : "تأكيد الدفع وتجديد الاشتراك"}</Button>
       </form></CardContent></Card></TabsContent>
       <TabsContent value="new"><Card><CardHeader><CardTitle>إنشاء طالب واشتراك</CardTitle></CardHeader><CardContent><form className="space-y-5" onSubmit={submitRegistration}>
-        <div className="grid gap-4 md:grid-cols-2"><StyledSelect label="ولي الأمر" value={parentId} onChange={setParentId} disabled={parentsQuery.isLoading} options={(parentsQuery.data?.data || []).map((item) => ({ value: item.id, label: `${item.user?.fullName} — ${item.user?.email}`, searchText: `${item.user?.fullName || ""} ${item.user?.email || ""}` }))} /><StyledSelect label="المنهج" value={curriculumId} onChange={setCurriculumId} disabled={curriculaQuery.isLoading} options={(curriculaQuery.data?.data || []).map((item) => ({ value: item.id, label: item.name }))} />
+        <div className="space-y-3 md:col-span-2"><RequiredLabel>ولي الأمر</RequiredLabel><div className="grid grid-cols-2 gap-1 rounded-lg bg-muted p-1"><Button type="button" variant={parentMode === "existing" ? "secondary" : "ghost"} onClick={() => setParentMode("existing")}>اختيار ولي أمر موجود</Button><Button type="button" variant={parentMode === "new" ? "secondary" : "ghost"} onClick={() => setParentMode("new")}>إضافة ولي أمر جديد</Button></div>{parentMode === "existing" ? <StyledSelect label="ولي الأمر الموجود" value={parentId} onChange={setParentId} disabled={parentsQuery.isLoading} options={(parentsQuery.data?.data || []).map((item) => ({ value: item.id, label: `${item.user?.fullName} — ${item.user?.email}`, searchText: `${item.user?.fullName || ""} ${item.user?.email || ""}` }))} /> : <div className="grid gap-4 rounded-md border bg-muted/20 p-4 md:grid-cols-2"><div className="space-y-1.5"><RequiredLabel>اسم ولي الأمر</RequiredLabel><Input required value={newParent.fullName} onChange={(event) => setNewParent({ ...newParent, fullName: event.target.value })} /></div><div className="space-y-1.5"><RequiredLabel>بريد ولي الأمر</RequiredLabel><Input required type="email" value={newParent.email} onChange={(event) => setNewParent({ ...newParent, email: event.target.value })} /></div><div className="space-y-1.5"><RequiredLabel>رقم الهاتف</RequiredLabel><Input required value={newParent.phone} onChange={(event) => setNewParent({ ...newParent, phone: event.target.value })} /></div><div className="space-y-1.5"><RequiredLabel>رقم واتساب</RequiredLabel><Input required value={newParent.whatsappNumber} onChange={(event) => setNewParent({ ...newParent, whatsappNumber: event.target.value })} /></div><div className="space-y-1.5"><RequiredLabel>كلمة مرور ولي الأمر</RequiredLabel><Input required minLength={8} value={newParent.password} onChange={(event) => setNewParent({ ...newParent, password: event.target.value })} /></div></div>}</div>
+        <div className="grid gap-4 md:grid-cols-2"><StyledSelect label="المنهج" value={curriculumId} onChange={setCurriculumId} disabled={curriculaQuery.isLoading} options={(curriculaQuery.data?.data || []).map((item) => ({ value: item.id, label: item.name }))} />
         <StyledSelect label="الصف" value={gradeId} onChange={setGradeId} disabled={!curriculumId || gradesQuery.isLoading} options={(gradesQuery.data?.data || []).map((item) => ({ value: item.id, label: item.name }))} /><StyledSelect label="الباقة" value={packageId} onChange={setPackageId} disabled={!curriculumId || packagesQuery.isLoading} options={(packagesQuery.data?.data || []).map((item) => ({ value: item.id, label: packageLabel(item) }))} />
         <div className="space-y-1.5"><RequiredLabel>اسم الطالب</RequiredLabel><Input required value={student.fullName} onChange={(event) => setStudent({ ...student, fullName: event.target.value })}/></div><div className="space-y-1.5"><RequiredLabel>بريد الطالب</RequiredLabel><Input required type="email" value={student.email} onChange={(event) => setStudent({ ...student, email: event.target.value })}/></div><div className="space-y-1.5"><RequiredLabel>كلمة مرور الطالب</RequiredLabel><Input required minLength={8} value={student.password} onChange={(event) => setStudent({ ...student, password: event.target.value })}/></div></div>
         <div className="space-y-2"><RequiredLabel>المواد</RequiredLabel><div className="grid gap-2 rounded-md border p-3 sm:grid-cols-2">{subjectsQuery.data?.data.map((subject) => <label key={subject.id} className="flex items-center gap-2"><input type="checkbox" checked={subjectIds.includes(subject.id)} onChange={(event) => {
@@ -146,7 +161,7 @@ export default function AdminManualSubscriptions() {
           const subject = subjectsQuery.data?.data.find((item) => item.id === subjectId);
           return <StyledSelect key={subjectId} label={subject?.name || "المادة"} value={subjectPackageIds[subjectId] || ""} onChange={(value) => setSubjectPackageIds((current) => ({ ...current, [subjectId]: value }))} options={privatePackageOptions.map((item) => ({ value: item.id, label: packageLabel(item) }))} />;
         })}</div></div>}
-        <PaymentFields value={payment} onChange={setPayment}/><Button disabled={busy || !parentId || !curriculumId || !gradeId || !packageId || subjectIds.length === 0 || !allSubjectPackagesSelected} type="submit">{busy ? "جارٍ التنفيذ..." : "إنشاء الطالب وتفعيل الاشتراك"}</Button>
+        <PaymentFields value={payment} onChange={setPayment}/><Button disabled={busy || (parentMode === "existing" ? !parentId : !newParentComplete) || !curriculumId || !gradeId || !packageId || subjectIds.length === 0 || !allSubjectPackagesSelected} type="submit">{busy ? "جارٍ التنفيذ..." : "إنشاء الطالب وتفعيل الاشتراك"}</Button>
       </form></CardContent></Card></TabsContent>
     </Tabs>
   </div></DashboardLayout>;

@@ -1,13 +1,16 @@
 import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   ArrowLeft,
   ChevronLeft,
   ChevronRight,
   Eye,
   RefreshCw,
+  RotateCw,
   Search,
+  Trash2,
 } from "lucide-react";
+import { toast } from "sonner";
 import { useNavigate, useParams } from "react-router-dom";
 import {
   adminSubscriptionsApi,
@@ -44,9 +47,14 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import FinancialSectionNav from "@/admin/FinancialSectionNav";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 
-const errorText = (error: unknown) =>
-  error instanceof ApiError ? error.message : "تعذر تحميل الاشتراكات.";
+const errorMessages: Record<string, string> = {
+  SUBSCRIPTION_NOT_FOUND: "الاشتراك غير موجود.",
+  SUBSCRIPTION_ALREADY_CANCELLED: "الاشتراك ملغي بالفعل.",
+  MANUAL_SUBSCRIPTION_CANCELLATION_ONLY: "يمكن إلغاء الاشتراكات اليدوية فقط من هنا.",
+};
+const errorText = (error: unknown) => error instanceof ApiError ? errorMessages[error.code] || error.message : "تعذر تحميل الاشتراكات.";
 const statusOptions = [
   ["active", "نشط"],
   ["grace_period", "فترة سماح"],
@@ -66,6 +74,8 @@ const accessScopeLabels: Record<string, string> = {
 
 export default function AdminSubscriptions() {
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const [cancelTarget, setCancelTarget] = useState<{ id: string; name: string } | null>(null);
   const [filters, setFilters] = useState<AdminSubscriptionFilters>({
     page: 1,
     limit: 100,
@@ -87,6 +97,11 @@ export default function AdminSubscriptions() {
     }));
   const page = query.data?.pagination.current_page || filters.page || 1;
   const lastPage = query.data?.pagination.last_page || 1;
+  const cancelManual = useMutation({
+    mutationFn: (id: string) => adminSubscriptionsApi.cancelManual(id),
+    onSuccess: async () => { toast.success("تم إلغاء الاشتراك اليدوي وإيقاف صلاحيته."); setCancelTarget(null); await queryClient.invalidateQueries({ queryKey: ["admin-subscriptions"] }); },
+    onError: (error) => toast.error(errorText(error)),
+  });
 
   return (
     <DashboardLayout>
@@ -296,7 +311,7 @@ export default function AdminSubscriptions() {
                             subscription.package?.currency,
                           )}
                         </TableCell>
-                        <TableCell>
+                        <TableCell><div className="flex flex-wrap gap-2">
                           <Button
                             size="sm"
                             variant="outline"
@@ -309,7 +324,9 @@ export default function AdminSubscriptions() {
                             <Eye className="ml-1 h-4 w-4" />
                             التفاصيل
                           </Button>
-                        </TableCell>
+                          {subscription.student?.id && <Button size="sm" variant="outline" onClick={() => navigate(`/admin/manual-subscriptions?tab=renew&studentId=${encodeURIComponent(subscription.student!.id!)}`)}><RotateCw className="ml-1 h-4 w-4" />تجديد يدوي</Button>}
+                          {subscription.canCancelManual && subscription.id && <Button size="sm" variant="destructive" onClick={() => setCancelTarget({ id: subscription.id!, name: entityName(subscription.student?.user) })}><Trash2 className="ml-1 h-4 w-4" />إلغاء</Button>}
+                        </div></TableCell>
                       </TableRow>
                     ))}
                   </TableBody>
@@ -360,6 +377,7 @@ export default function AdminSubscriptions() {
             )}
           </CardContent>
         </Card>
+        <AlertDialog open={Boolean(cancelTarget)} onOpenChange={(open) => !open && !cancelManual.isPending && setCancelTarget(null)}><AlertDialogContent dir="rtl"><AlertDialogHeader><AlertDialogTitle>إلغاء الاشتراك اليدوي؟</AlertDialogTitle><AlertDialogDescription>سيتم إيقاف صلاحية اشتراك {cancelTarget?.name || "الطالب"} فورًا مع الاحتفاظ بسجل الدفع للمراجعة المالية. لا يمكن تنفيذ هذا الإجراء على اشتراكات بوابات الدفع.</AlertDialogDescription></AlertDialogHeader><AlertDialogFooter><AlertDialogCancel disabled={cancelManual.isPending}>رجوع</AlertDialogCancel><AlertDialogAction disabled={cancelManual.isPending} className="bg-destructive text-destructive-foreground hover:bg-destructive/90" onClick={(event) => { event.preventDefault(); if (cancelTarget) cancelManual.mutate(cancelTarget.id); }}>{cancelManual.isPending ? "جارٍ الإلغاء..." : "تأكيد الإلغاء"}</AlertDialogAction></AlertDialogFooter></AlertDialogContent></AlertDialog>
       </div>
     </DashboardLayout>
   );
@@ -367,6 +385,8 @@ export default function AdminSubscriptions() {
 
 export function AdminSubscriptionDetail() {
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const [confirmCancel, setConfirmCancel] = useState(false);
   const { id = "" } = useParams();
   const query = useQuery({
     queryKey: ["admin-subscription", id],
@@ -375,6 +395,7 @@ export function AdminSubscriptionDetail() {
     retry: false,
   });
   const subscription = query.data;
+  const cancelManual = useMutation({ mutationFn: () => adminSubscriptionsApi.cancelManual(id), onSuccess: async (updated) => { toast.success("تم إلغاء الاشتراك اليدوي."); setConfirmCancel(false); queryClient.setQueryData(["admin-subscription", id], updated); await queryClient.invalidateQueries({ queryKey: ["admin-subscriptions"] }); }, onError: (error) => toast.error(errorText(error)) });
   const field = (label: string, value: unknown) => (
     <div className="rounded-lg border bg-muted/20 p-3">
       <p className="text-xs text-muted-foreground">{label}</p>
@@ -393,8 +414,8 @@ export function AdminSubscriptionDetail() {
           العودة للاشتراكات
         </Button>
         <Card>
-          <CardHeader>
-            <CardTitle>تفاصيل الاشتراك</CardTitle>
+          <CardHeader className="flex-row items-center justify-between gap-3">
+            <CardTitle>تفاصيل الاشتراك</CardTitle>{subscription?.student?.id && <div className="flex flex-wrap gap-2"><Button variant="outline" onClick={() => navigate(`/admin/manual-subscriptions?tab=renew&studentId=${encodeURIComponent(subscription.student!.id!)}`)}><RotateCw className="ml-1 h-4 w-4" />تجديد يدوي</Button>{subscription.canCancelManual && <Button variant="destructive" onClick={() => setConfirmCancel(true)}><Trash2 className="ml-1 h-4 w-4" />إلغاء الاشتراك</Button>}</div>}
           </CardHeader>
           <CardContent>
             {query.isLoading ? (
@@ -498,6 +519,7 @@ export function AdminSubscriptionDetail() {
             )}
           </CardContent>
         </Card>
+        <AlertDialog open={confirmCancel} onOpenChange={(open) => !open && !cancelManual.isPending && setConfirmCancel(false)}><AlertDialogContent dir="rtl"><AlertDialogHeader><AlertDialogTitle>إلغاء الاشتراك اليدوي؟</AlertDialogTitle><AlertDialogDescription>ستتوقف صلاحية الاشتراك فورًا، وسيظل سجل الدفع محفوظًا للمراجعة والتدقيق.</AlertDialogDescription></AlertDialogHeader><AlertDialogFooter><AlertDialogCancel disabled={cancelManual.isPending}>رجوع</AlertDialogCancel><AlertDialogAction disabled={cancelManual.isPending} className="bg-destructive text-destructive-foreground hover:bg-destructive/90" onClick={(event) => { event.preventDefault(); cancelManual.mutate(); }}>{cancelManual.isPending ? "جارٍ الإلغاء..." : "تأكيد الإلغاء"}</AlertDialogAction></AlertDialogFooter></AlertDialogContent></AlertDialog>
       </div>
     </DashboardLayout>
   );

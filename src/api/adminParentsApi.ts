@@ -5,6 +5,7 @@ export interface AdminParent { id?: string; user?: AdminStudentUser | null; phon
 export interface AdminParentFilters { search?: string; status?: string; phone?: string; whatsappNumber?: string; from?: string; to?: string; page?: number; limit?: number; }
 interface AdminParentListResponse { success: true; results: number; data: AdminParent[]; pagination: AdminStudentPagination; }
 interface AdminParentDetailResponse { success: true; data: AdminParent; }
+export interface CreateAdminParentInput { fullName: string; email: string; phone: string; whatsappNumber: string; password: string; }
 
 const queryString = (filters: AdminParentFilters) => {
   const query = new URLSearchParams();
@@ -18,3 +19,4 @@ export const listAdminParents = async (filters: AdminParentFilters = {}) => {
 };
 
 export const getAdminParent = async (id: string) => (await apiRequest<AdminParentDetailResponse>(`/admin/parents/${encodeURIComponent(id)}`)).data;
+export const createAdminParent = async (body: CreateAdminParentInput) => (await apiRequest<AdminParentDetailResponse>("/admin/parents", { method: "POST", body: JSON.stringify(body) })).data;

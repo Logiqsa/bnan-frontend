@@ -262,9 +262,14 @@ export const startClassroomSession = (
   },
 );
 
-export const joinLesson = (classroomId: string) => apiRequest<JoinResponse>(`/classrooms/${classroomId}/sessions/active/join`);
-export const joinWeeklySlotEntry = (classroomId: string, weeklySlotKey: string) =>
-  apiRequest<JoinResponse>(`/classrooms/${encodeURIComponent(classroomId)}/weekly-slots/${encodeURIComponent(weeklySlotKey)}/entry`);
+const studentQuery = (studentId?: string) => studentId
+  ? `?studentId=${encodeURIComponent(studentId)}`
+  : "";
+
+export const joinLesson = (classroomId: string, studentId?: string) =>
+  apiRequest<JoinResponse>(`/classrooms/${encodeURIComponent(classroomId)}/sessions/active/join${studentQuery(studentId)}`);
+export const joinWeeklySlotEntry = (classroomId: string, weeklySlotKey: string, studentId?: string) =>
+  apiRequest<JoinResponse>(`/classrooms/${encodeURIComponent(classroomId)}/weekly-slots/${encodeURIComponent(weeklySlotKey)}/entry${studentQuery(studentId)}`);
 export const getTeacherSessionEntry = (classroomId: string, sessionId: string) =>
   apiRequest<TeacherSessionEntryResponse>(
     `/classrooms/${encodeURIComponent(classroomId)}/sessions/${encodeURIComponent(sessionId)}/teacher-entry`,

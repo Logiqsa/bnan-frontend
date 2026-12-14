@@ -1,4 +1,7 @@
-export const API_BASE_URL = "https://api.bnanacademysa.com/api/v1";
+const configuredApiBaseUrl = import.meta.env.VITE_API_BASE_URL?.trim();
+export const API_BASE_URL = configuredApiBaseUrl
+  ? configuredApiBaseUrl.replace(/\/+$/, "")
+  : "https://api.bnanacademysa.com/api/v1";
 const apiLanguage = () => localStorage.getItem("bnan_language") === "en" ? "en" : "ar";
 
 const TOKEN_KEY = "bnan_portal_access_token";

@@ -8,6 +8,7 @@ import {
   getUnifiedClassroomSchedule,
   getUnifiedScheduleWeek,
   joinWeeklySlotEntry,
+  joinLesson,
   reconcileUnifiedClassroomSchedule,
   startClassroomSession,
 } from "./scheduleApi";
@@ -40,6 +41,14 @@ describe("regular session lifecycle API", () => {
     expect(apiRequest).toHaveBeenCalledWith(
       "/classrooms/classroom-1/weekly-slots/course%3Aslot-1/entry",
     );
+  });
+
+  it("scopes a parent join to the selected child", async () => {
+    vi.mocked(apiRequest).mockResolvedValue({ success: true, data: { meetingLink: "https://zoom.example/join" } });
+    await joinLesson("classroom-1", "child 1");
+    await joinWeeklySlotEntry("classroom-1", "course:slot-1", "child 1");
+    expect(apiRequest).toHaveBeenNthCalledWith(1, "/classrooms/classroom-1/sessions/active/join?studentId=child%201");
+    expect(apiRequest).toHaveBeenNthCalledWith(2, "/classrooms/classroom-1/weekly-slots/course%3Aslot-1/entry?studentId=child%201");
   });
 
   it("starts the classroom occurrence using the subject assignment from the active-session contract", async () => {

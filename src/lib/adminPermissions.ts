@@ -63,6 +63,7 @@ export const permissionForAdminLocation = (pathname: string, search = ""): Admin
   if (pathname.startsWith("/admin/payroll")) return "payroll";
   if (pathname.startsWith("/admin/teacher-attendance")) return "teacher_attendance";
   if (pathname.startsWith("/admin/subscriptions")) return "subscriptions";
+  if (pathname.startsWith("/admin/manual-subscriptions")) return "subscriptions";
   if (pathname.startsWith("/admin/payments")) return "payments";
   if (pathname.startsWith("/admin/certificates")) return "certificates";
   if (pathname.startsWith("/admin/assignments")) return "assignments";

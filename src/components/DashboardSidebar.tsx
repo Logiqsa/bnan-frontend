@@ -91,6 +91,12 @@ export const roleNavItems: Record<string, NavItem[]> = {
       path: "/admin/subscriptions",
     },
     {
+      label: "اشتراك يدوي",
+      labelEn: "Manual subscription",
+      icon: BookPlus,
+      path: "/admin/manual-subscriptions",
+    },
+    {
       label: "طلبات المواد",
       labelEn: "Subject requests",
       icon: ClipboardList,

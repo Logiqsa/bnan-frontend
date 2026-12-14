@@ -39,6 +39,10 @@ const renderPage = () => {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
   return render(<MemoryRouter><QueryClientProvider client={client}><LanguageProvider><StudentSchedule /></LanguageProvider></QueryClientProvider></MemoryRouter>);
 };
+const renderParentPage = () => {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
+  return render(<MemoryRouter><QueryClientProvider client={client}><LanguageProvider><StudentSchedule parentView selectedChildId="child-1" children={[{ id: "child-1", fullName: "الابن" }]} /></LanguageProvider></QueryClientProvider></MemoryRouter>);
+};
 
 describe("StudentSchedule", () => {
   beforeEach(() => {
@@ -92,6 +96,16 @@ describe("StudentSchedule", () => {
     await waitFor(() => expect(mocks.joinWeekly).toHaveBeenCalledWith("classroom-1", "zws_test-slot"));
     expect(mocks.join).not.toHaveBeenCalled();
     expect(window.open).toHaveBeenCalledWith("https://zoom.example/weekly", "_blank", "noopener,noreferrer");
+  });
+
+  it("lets a parent join for the selected child", async () => {
+    mocks.schedule.mockResolvedValue(week());
+    mocks.join.mockResolvedValue({ success: true, data: { meetingLink: "https://zoom.example/parent" } });
+    renderParentPage();
+    await waitFor(() => expect(mocks.schedule).toHaveBeenCalledWith("2026-09-19", undefined, "child-1"));
+    fireEvent.click(await screen.findByRole("button", { name: /دخول بدل الابن/ }));
+    await waitFor(() => expect(mocks.join).toHaveBeenCalledWith("classroom-1", "child-1"));
+    expect(window.open).toHaveBeenCalledWith("https://zoom.example/parent", "_blank", "noopener,noreferrer");
   });
 
   it.each([

@@ -97,6 +97,7 @@ import AdminPayroll, { AdminTeacherPayrollStatementPage } from "@/admin/AdminPay
 import AdminPayrollStatementDetailPage from "@/admin/AdminPayrollStatementDetailPage";
 import AdminTeacherAttendance from "@/admin/AdminTeacherAttendance";
 import AdminSubscriptions, { AdminSubscriptionDetail } from "@/admin/AdminSubscriptions";
+import AdminManualSubscriptions from "@/admin/AdminManualSubscriptions";
 import AdminCertificates, { AdminCertificateDetail } from "@/admin/AdminCertificates";
 import AdminPayments, { AdminPaymentDetail } from "@/admin/AdminPayments";
 import { AdminGulfSubjectRequestDetail } from "@/admin/AdminGulfSubjectRequests";
@@ -422,6 +423,7 @@ export default function App() {
                     <Route path="/admin/teacher-attendance" element={<AdminGuard><AdminTeacherAttendance /></AdminGuard>} />
                     <Route path="/admin/teacher-attendance/:incidentId" element={<AdminGuard><AdminTeacherAttendance /></AdminGuard>} />
                     <Route path="/admin/subscriptions" element={<AdminGuard><AdminSubscriptions /></AdminGuard>} />
+                    <Route path="/admin/manual-subscriptions" element={<AdminGuard><AdminManualSubscriptions /></AdminGuard>} />
                     <Route path="/admin/subscriptions/:id" element={<AdminGuard><AdminSubscriptionDetail /></AdminGuard>} />
                     <Route path="/admin/certificates" element={<AdminGuard><AdminCertificates /></AdminGuard>} />
                     <Route path="/admin/certificates/:certificateId" element={<AdminGuard><AdminCertificateDetail /></AdminGuard>} />

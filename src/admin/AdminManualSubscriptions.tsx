@@ -49,7 +49,7 @@ const PaymentFields = ({ value, onChange }: { value: ManualPaymentFields; onChan
     <StyledSelect label="طريقة الدفع" value={value.method} onChange={(method) => onChange({ ...value, method: method as ManualPaymentFields["method"] })} options={[
       { value: "cash", label: "كاش" }, { value: "bank_transfer", label: "تحويل بنكي" }, { value: "instapay", label: "InstaPay" }, { value: "wallet", label: "محفظة" }, { value: "other", label: "أخرى" },
     ]} />
-    <div className="space-y-1.5"><RequiredLabel>رقم مرجع العملية</RequiredLabel><Input required value={value.referenceNumber} onChange={(event) => onChange({ ...value, referenceNumber: event.target.value })} placeholder="مثال: TRANSFER-123" /></div>
+    <div className="space-y-1.5"><Label>رقم مرجع العملية (اختياري)</Label><Input value={value.referenceNumber || ""} onChange={(event) => onChange({ ...value, referenceNumber: event.target.value })} placeholder="مثال: TRANSFER-123" /></div>
     <div className="space-y-1.5"><Label>صورة الإيصال (اختياري)</Label><Input type="file" accept="image/png,image/jpeg,image/webp" onChange={(event) => onChange({ ...value, receiptImage: event.target.files?.[0] })} /></div>
     <div className="space-y-1.5"><Label>ملاحظات</Label><Input value={value.notes || ""} onChange={(event) => onChange({ ...value, notes: event.target.value })} /></div>
   </div>

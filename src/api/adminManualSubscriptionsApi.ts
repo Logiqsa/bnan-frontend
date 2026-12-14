@@ -2,7 +2,7 @@ import { apiRequest } from "@/api/client";
 
 export interface ManualPaymentFields {
   method: "cash" | "bank_transfer" | "instapay" | "wallet" | "other";
-  referenceNumber: string;
+  referenceNumber?: string;
   notes?: string;
   receiptImage?: File;
 }
@@ -14,7 +14,7 @@ const formRequest = (path: string, values: Record<string, unknown>, payment: Man
     form.append(key, typeof value === "object" ? JSON.stringify(value) : String(value));
   });
   form.append("method", payment.method);
-  form.append("referenceNumber", payment.referenceNumber);
+  if (payment.referenceNumber?.trim()) form.append("referenceNumber", payment.referenceNumber.trim());
   if (payment.notes) form.append("notes", payment.notes);
   if (payment.receiptImage) form.append("receiptImage", payment.receiptImage);
   return apiRequest<{ success: true; data: Record<string, unknown> }>(path, {

@@ -66,6 +66,18 @@ const days: Record<string, string> = {
 const dateKey = (date: Date) =>
   `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
 const parseDate = (value: string) => new Date(`${value}T12:00:00`);
+const ENTRY_TIMEOUT_MS = 20_000;
+const withEntryTimeout = <T,>(request: Promise<T>) =>
+  new Promise<T>((resolve, reject) => {
+    const timeout = window.setTimeout(
+      () => reject(new Error("ENTRY_REQUEST_TIMEOUT")),
+      ENTRY_TIMEOUT_MS,
+    );
+    request.then(
+      (value) => { window.clearTimeout(timeout); resolve(value); },
+      (error) => { window.clearTimeout(timeout); reject(error); },
+    );
+  });
 const getSaturday = (date: Date) => {
   const result = new Date(date);
   result.setDate(result.getDate() - ((result.getDay() + 1) % 7));
@@ -354,25 +366,37 @@ export default function PortalSchedule({
         : !isLiveForTeacher(selected))
     )
       return;
+    const zoomWindow = reserveZoomWindow();
     setJoining(true);
+    setStartError("");
     try {
       const weeklySlotKey = selected.activeSession?.weeklySlotKey;
-      const joinResult = weeklySlotKey
+      const joinResult = await withEntryTimeout((async () => weeklySlotKey
         ? (selected.scheduleKind === "course"
-          ? await coursesApi.joinWeeklySlotEntry(selected.classroom.id, weeklySlotKey)
+          ? coursesApi.joinWeeklySlotEntry(selected.classroom.id, weeklySlotKey)
           : (await joinWeeklySlotEntry(selected.classroom.id, weeklySlotKey)).data)
         : (selected.scheduleKind === "course"
-          ? await coursesApi.joinActiveSession(selected.classroom.id)
-          : (await joinLesson(selected.classroom.id)).data);
+          ? coursesApi.joinActiveSession(selected.classroom.id)
+          : (await joinLesson(selected.classroom.id)).data))());
       const resolvedUrl =
         joinResult?.teacherStartUrl || joinResult?.meetingLink;
-      if (resolvedUrl) window.open(resolvedUrl, "_blank", "noopener,noreferrer");
-      else setError("لم ترجع الخدمة رابط دخول صالحًا.");
+      if (!resolvedUrl) throw new Error("ENTRY_URL_MISSING");
+      if (!navigateReservedZoomWindow(zoomWindow, resolvedUrl)) {
+        throw new Error("ENTRY_POPUP_BLOCKED");
+      }
+      setSelected(null);
     } catch (value) {
-      setError((value as ApiError).message || "تعذر دخول الحصة.");
+      closeReservedZoomWindow(zoomWindow);
+      const message = value instanceof Error && value.message === "ENTRY_REQUEST_TIMEOUT"
+        ? "استغرق تجهيز رابط الدخول وقتًا أطول من المعتاد. حدّث الصفحة وحاول مرة أخرى."
+        : value instanceof Error && value.message === "ENTRY_URL_MISSING"
+          ? "الحصة مباشرة، لكن لم يصل رابط Zoom صالح. تواصل مع الإدارة."
+          : value instanceof Error && value.message === "ENTRY_POPUP_BLOCKED"
+            ? "تعذر فتح Zoom. اسمح بالنوافذ المنبثقة لهذا الموقع ثم حاول مرة أخرى."
+            : (value as ApiError).message || "تعذر دخول الحصة.";
+      setStartError(message);
     } finally {
       setJoining(false);
-      setSelected(null);
     }
   };
   const requestEnd = async () => {
@@ -898,7 +922,7 @@ export default function PortalSchedule({
             </div>
           ) : !canManageGulfEntry && (
             <>
-              {canStartSession && startError && (
+              {startError && (
                 <div
                   role="alert"
                   className="rounded-xl bg-destructive/10 text-destructive p-3 text-sm"
@@ -970,7 +994,7 @@ export default function PortalSchedule({
                   >
                     <ExternalLink className="h-4 w-4" />
                     {joining
-                      ? pick("جاري التجهيز...", "Preparing...")
+                      ? pick("جارٍ فتح الحصة...", "Opening lesson...")
                       : pick("دخول الحصة", "Join lesson")}
                   </Button>
                 )}

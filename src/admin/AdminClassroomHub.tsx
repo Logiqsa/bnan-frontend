@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { Link, useParams, useSearchParams } from "react-router-dom";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowRightLeft, BookPlus, CalendarDays, ClipboardList, Eye, Loader2, MessageSquare, Play, RefreshCw, School, Trash2, Users, UserPlus, Video } from "lucide-react";
 import { ApiError } from "@/api/client";
@@ -14,6 +14,7 @@ import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbP
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -83,6 +84,7 @@ function QueryState({ loading, error, retry }: { loading: boolean; error?: unkno
 
 export default function AdminClassroomHub() {
   const { classroomId = "" } = useParams();
+  const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const requestedTab = searchParams.get("tab");
   const activeTab = requestedTab === "messages" ? "chat" : tabs.some(([value]) => value === requestedTab) ? requestedTab! : "overview";
@@ -116,6 +118,7 @@ export default function AdminClassroomHub() {
   const [transferTargetId, setTransferTargetId] = useState("");
   const [transferSearch, setTransferSearch] = useState("");
   const [selectedSubjectId, setSelectedSubjectId] = useState("");
+  const [deleteConfirmationOpen, setDeleteConfirmationOpen] = useState(false);
   const [teacherSelections, setTeacherSelections] = useState<Record<string, string>>({});
   const queryClient = useQueryClient();
 
@@ -225,6 +228,19 @@ export default function AdminClassroomHub() {
       await queryClient.invalidateQueries({ queryKey: ["admin-classroom-hub-subjects", classroomId] });
     },
     onError: (error) => toast.error(error instanceof ApiError ? error.message : "تعذر تعيين المعلم للمادة."),
+  });
+  const deleteClassroom = useMutation({
+    mutationFn: () => classroomRecordingsApi.deleteClassroom(classroomId),
+    onSuccess: () => {
+      toast.success("تم حذف الفصل وفصل الطلاب والمعلمين والمواد المرتبطة به.");
+      navigate("/admin/classrooms", { replace: true });
+    },
+    onError: (error) => {
+      setDeleteConfirmationOpen(false);
+      toast.error(error instanceof ApiError && error.code === "CLASSROOM_HAS_ACTIVE_SESSION"
+        ? "لا يمكن حذف الفصل أثناء وجود حصة مباشرة. أنهِ الحصة أولًا."
+        : error instanceof ApiError ? error.message : "تعذر حذف الفصل.");
+    },
   });
   const recordings = useQuery({
     queryKey: ["admin-classroom-hub-recordings", classroomId],
@@ -429,7 +445,12 @@ export default function AdminClassroomHub() {
               {display(classroom.name)}
             </p>
           </div>
-          <Badge variant={classroom.isActive === false ? "outline" : "default"}>{classroom.isActive === false ? "غير نشط" : "نشط"}</Badge>
+          <div className="flex items-center gap-2">
+            <Badge variant={classroom.isActive === false ? "outline" : "default"}>{classroom.isActive === false ? "غير نشط" : "نشط"}</Badge>
+            <Button type="button" variant="destructive" size="sm" onClick={() => setDeleteConfirmationOpen(true)}>
+              <Trash2 className="ml-2 h-4 w-4" />حذف الفصل
+            </Button>
+          </div>
         </div>
         <Card>
           <CardContent className="grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -1119,6 +1140,23 @@ export default function AdminClassroomHub() {
             </DialogFooter>
           </DialogContent>
         </Dialog>
+        <AlertDialog open={deleteConfirmationOpen} onOpenChange={(open) => { if (!deleteClassroom.isPending) setDeleteConfirmationOpen(open); }}>
+          <AlertDialogContent dir="rtl">
+            <AlertDialogHeader>
+              <AlertDialogTitle>حذف الفصل «{classroom.name}»؟</AlertDialogTitle>
+              <AlertDialogDescription>
+                سيتم إيقاف الفصل وفصل الطلاب والمعلمين والمواد عنه، وتعطيل جدوله ومحادثته وإلغاء الحصص المستقبلية. لن تُحذف حسابات المستخدمين أو السجلات المالية والحصص السابقة.
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel disabled={deleteClassroom.isPending}>إلغاء</AlertDialogCancel>
+              <AlertDialogAction className="bg-destructive text-destructive-foreground hover:bg-destructive/90" disabled={deleteClassroom.isPending} onClick={(event) => { event.preventDefault(); deleteClassroom.mutate(); }}>
+                {deleteClassroom.isPending && <Loader2 className="ml-2 h-4 w-4 animate-spin" />}
+                تأكيد حذف الفصل
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
       </div>
     </DashboardLayout>
   );

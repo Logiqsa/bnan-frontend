@@ -29,4 +29,6 @@ export const adminManualSubscriptionsApi = {
     formRequest("/admin/manual-subscriptions/registrations", values, payment),
   renew: (values: Record<string, unknown>, payment: ManualPaymentFields) =>
     formRequest("/admin/manual-subscriptions/renewals", values, payment),
+  addSubjects: (values: Record<string, unknown>, payment: ManualPaymentFields) =>
+    formRequest("/admin/manual-subscriptions/subject-additions", values, payment),
 };

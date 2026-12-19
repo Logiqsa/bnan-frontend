@@ -60,7 +60,8 @@ const initialPayment = (): ManualPaymentFields => ({ method: "bank_transfer", re
 export default function AdminManualSubscriptions() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  const [tab, setTab] = useState(searchParams.get("tab") === "new" ? "new" : "renew");
+  const initialTab = searchParams.get("tab");
+  const [tab, setTab] = useState(initialTab === "new" || initialTab === "add-subject" ? initialTab : "renew");
   const [busy, setBusy] = useState(false);
   const [payment, setPayment] = useState(initialPayment);
   const studentsQuery = useQuery({ queryKey: ["manual-students"], queryFn: () => listAdminStudents({ limit: 100, registrationStatus: "approved" }) });
@@ -104,6 +105,20 @@ export default function AdminManualSubscriptions() {
   }, [packageId, requiresSubjectPackages, subjectIds]);
   const eligibleSubscriptions = useMemo(() => subscriptionsQuery.data?.data.filter((item) => selectedRenewPackage?.accessScope !== "single_subject" || (item.accessScope === "single_subject" && Number(item.remainingHours || 0) <= 0 && item.status !== "cancelled")) || [], [subscriptionsQuery.data, selectedRenewPackage]);
 
+  const studentCurriculum = curriculaQuery.data?.data.find((item) => item.id === renewalCurriculumId);
+  const studentGradeId = id(selectedStudent?.grade);
+  const studentSubjectsQuery = useQuery({ queryKey: ["manual-subjects", studentGradeId], queryFn: () => catalogApi.subjects(studentGradeId), enabled: Boolean(studentGradeId) });
+  const enrolledSubjectIds = useMemo(() => new Set((selectedStudent?.subjects || []).map((item) => id(item))), [selectedStudent]);
+  const hasActiveSharedSubscription = Boolean(subscriptionsQuery.data?.data.some((item) => item.accessScope === "shared_subjects" && item.status === "active"));
+  const [addSubjectIds, setAddSubjectIds] = useState<string[]>([]);
+  const [addPackageId, setAddPackageId] = useState("");
+  const [addToShared, setAddToShared] = useState(false);
+  const [requestNotes, setRequestNotes] = useState("");
+  const addPackageOptions = (renewalPackagesQuery.data?.data || []).filter((item) => item.type === "hours" && item.accessScope === "single_subject");
+  const addPackage = addPackageOptions.find((item) => item.id === addPackageId);
+  const isEgyptianStudent = studentCurriculum?.registrationMode === "egyptian";
+  useEffect(() => { setAddSubjectIds([]); setAddPackageId(""); setAddToShared(false); setRequestNotes(""); }, [studentId]);
+
   const resetPayment = () => setPayment(initialPayment());
   const submitRenewal = async (event: React.FormEvent) => {
     event.preventDefault(); setBusy(true);
@@ -112,6 +127,21 @@ export default function AdminManualSubscriptions() {
       toast.success("تم تجديد الاشتراك وتسجيل الدفع اليدوي بنجاح.");
       resetPayment(); await Promise.all([subscriptionsQuery.refetch(), studentsQuery.refetch()]);
       navigate(`/admin/students/${encodeURIComponent(studentId)}`, { state: { returnTo: "/admin/manual-subscriptions" } });
+    } catch (error) { toast.error(errorText(error)); } finally { setBusy(false); }
+  };
+  const submitAddSubjects = async (event: React.FormEvent) => {
+    event.preventDefault(); setBusy(true);
+    try {
+      await adminManualSubscriptionsApi.addSubjects({
+        studentId,
+        subjectIds: addSubjectIds,
+        ...(addToShared ? { addToSharedSubscription: true } : { packageId: addPackageId }),
+        requestNotes: requestNotes.trim() || undefined,
+      }, payment);
+      toast.success(addToShared ? "تمت إضافة المواد على الاشتراك المشترك وإرسالها لإسناد المدرس." : "تم تسجيل الدفع وإضافة المواد للطالب، وأُرسلت لإسناد المدرس.");
+      resetPayment(); setAddSubjectIds([]); setRequestNotes("");
+      await Promise.all([subscriptionsQuery.refetch(), studentsQuery.refetch()]);
+      navigate(`/admin/students/${encodeURIComponent(studentId)}`, { state: { returnTo: "/admin/manual-subscriptions?tab=add-subject" } });
     } catch (error) { toast.error(errorText(error)); } finally { setBusy(false); }
   };
   const submitRegistration = async (event: React.FormEvent) => {
@@ -140,13 +170,27 @@ export default function AdminManualSubscriptions() {
   };
 
   return <DashboardLayout><div className="mx-auto max-w-5xl space-y-5" dir="rtl">
-    <div><h1 className="text-3xl font-bold">الاشتراكات اليدوية</h1><p className="mt-1 text-muted-foreground">إنشاء طالب أو تجديد اشتراك بعد تحصيل الدفع خارج المنصة.</p><p className="mt-1 text-xs text-muted-foreground"><span className="text-destructive">*</span> حقل مطلوب</p></div>
-    <Tabs value={tab} onValueChange={(value) => { setTab(value); resetPayment(); }}><TabsList className="grid w-full grid-cols-2"><TabsTrigger value="renew">تجديد طالب موجود</TabsTrigger><TabsTrigger value="new">إنشاء طالب جديد</TabsTrigger></TabsList>
+    <div><h1 className="text-3xl font-bold">الاشتراكات اليدوية</h1><p className="mt-1 text-muted-foreground">إنشاء طالب، تجديد اشتراك، أو إضافة مادة لطالب موجود بعد تحصيل الدفع خارج المنصة.</p><p className="mt-1 text-xs text-muted-foreground"><span className="text-destructive">*</span> حقل مطلوب</p></div>
+    <Tabs value={tab} onValueChange={(value) => { setTab(value); resetPayment(); }}><TabsList className="grid w-full grid-cols-3"><TabsTrigger value="renew">تجديد طالب موجود</TabsTrigger><TabsTrigger value="add-subject">إضافة مادة لطالب</TabsTrigger><TabsTrigger value="new">إنشاء طالب جديد</TabsTrigger></TabsList>
       <TabsContent value="renew"><Card><CardHeader><CardTitle>تجديد اشتراك</CardTitle></CardHeader><CardContent><form className="space-y-5" onSubmit={submitRenewal}>
         <div className="grid gap-4 md:grid-cols-2"><StyledSelect label="الطالب" value={studentId} onChange={setStudentId} disabled={studentsQuery.isLoading} options={(studentsQuery.data?.data || []).map((item) => ({ value: item.id, label: `${item.user?.fullName} — ${item.user?.email}` }))} />
         <StyledSelect label="الباقة الجديدة" value={renewPackageId} onChange={setRenewPackageId} disabled={!studentId || renewalPackagesQuery.isLoading} options={(renewalPackagesQuery.data?.data || []).map((item) => ({ value: item.id, label: packageLabel(item) }))} /></div>
         {selectedRenewPackage?.accessScope === "single_subject" && <StyledSelect label="اشتراك الساعات المنتهي" value={sourceSubscriptionId} onChange={setSourceSubscriptionId} disabled={subscriptionsQuery.isLoading} options={eligibleSubscriptions.map((item) => ({ value: item.id, label: `${item.subject?.name || "مادة"} — المتبقي ${item.remainingHours ?? 0} ساعة` }))} />}
         <PaymentFields value={payment} onChange={setPayment}/><Button disabled={busy || !studentId || !renewPackageId || (selectedRenewPackage?.accessScope === "single_subject" && !sourceSubscriptionId)} type="submit">{busy ? "جارٍ التنفيذ..." : "تأكيد الدفع وتجديد الاشتراك"}</Button>
+      </form></CardContent></Card></TabsContent>
+      <TabsContent value="add-subject"><Card><CardHeader><CardTitle>إضافة مادة لطالب موجود</CardTitle></CardHeader><CardContent><form className="space-y-5" onSubmit={submitAddSubjects}>
+        <StyledSelect label="الطالب" value={studentId} onChange={setStudentId} disabled={studentsQuery.isLoading} options={(studentsQuery.data?.data || []).map((item) => ({ value: item.id || "", label: `${item.user?.fullName} — ${item.user?.email}` }))} />
+        {selectedStudent && <p className="text-sm text-muted-foreground">المنهج: {selectedStudent.curriculum?.name || "—"} — الصف: {selectedStudent.grade?.name || "—"}</p>}
+        {studentId && <div className="space-y-2"><RequiredLabel>المواد المراد إضافتها</RequiredLabel><div className="grid gap-2 rounded-md border p-3 sm:grid-cols-2">{studentSubjectsQuery.isLoading ? <span className="text-sm text-muted-foreground">جارٍ التحميل...</span> : (studentSubjectsQuery.data?.data || []).map((subject) => {
+          const enrolled = enrolledSubjectIds.has(subject.id);
+          return <label key={subject.id} className={`flex items-center gap-2 ${enrolled ? "opacity-50" : ""}`}><input type="checkbox" disabled={enrolled} checked={addSubjectIds.includes(subject.id)} onChange={(event) => setAddSubjectIds((current) => event.target.checked ? [...current, subject.id] : current.filter((value) => value !== subject.id))}/><span>{subject.name}{enrolled ? " (مسجّلة)" : ""}</span></label>;
+        })}</div></div>}
+        {studentId && hasActiveSharedSubscription && <label className="flex items-center gap-2 rounded-md border bg-muted/20 p-3"><input type="checkbox" checked={addToShared} onChange={(event) => setAddToShared(event.target.checked)} /><span>إضافتها على اشتراك المواد المشتركة الفعّال للطالب (بدون دفع جديد)</span></label>}
+        {studentId && !addToShared && <StyledSelect label="باقة الساعات لكل مادة" value={addPackageId} onChange={setAddPackageId} disabled={renewalPackagesQuery.isLoading} options={addPackageOptions.map((item) => ({ value: item.id, label: packageLabel(item) }))} />}
+        {addPackage && addSubjectIds.length > 1 && <p className="text-sm text-muted-foreground">الإجمالي: {addPackage.price * addSubjectIds.length} {addPackage.currency} ({addSubjectIds.length} مواد)</p>}
+        <div className="space-y-1.5"><Label>ملاحظات طلب المادة (اختياري)</Label><Input value={requestNotes} onChange={(event) => setRequestNotes(event.target.value)} placeholder="مثال: يفضّل مواعيد مسائية" /></div>
+        {!addToShared && <>{isEgyptianStudent && <p className="text-sm text-amber-700">صورة الإيصال مطلوبة لطلاب المنهج المصري.</p>}<PaymentFields value={payment} onChange={setPayment}/></>}
+        <Button disabled={busy || !studentId || addSubjectIds.length === 0 || (!addToShared && (!addPackageId || (isEgyptianStudent && !payment.receiptImage)))} type="submit">{busy ? "جارٍ التنفيذ..." : addToShared ? "إضافة المواد" : "تأكيد الدفع وإضافة المواد"}</Button>
       </form></CardContent></Card></TabsContent>
       <TabsContent value="new"><Card><CardHeader><CardTitle>إنشاء طالب واشتراك</CardTitle></CardHeader><CardContent><form className="space-y-5" onSubmit={submitRegistration}>
         <div className="space-y-3 md:col-span-2"><RequiredLabel>ولي الأمر</RequiredLabel><div className="grid grid-cols-2 gap-1 rounded-lg bg-muted p-1"><Button type="button" variant={parentMode === "existing" ? "secondary" : "ghost"} onClick={() => setParentMode("existing")}>اختيار ولي أمر موجود</Button><Button type="button" variant={parentMode === "new" ? "secondary" : "ghost"} onClick={() => setParentMode("new")}>إضافة ولي أمر جديد</Button></div>{parentMode === "existing" ? <StyledSelect label="ولي الأمر الموجود" value={parentId} onChange={setParentId} disabled={parentsQuery.isLoading} options={(parentsQuery.data?.data || []).map((item) => ({ value: item.id, label: `${item.user?.fullName} — ${item.user?.email}`, searchText: `${item.user?.fullName || ""} ${item.user?.email || ""}` }))} /> : <div className="grid gap-4 rounded-md border bg-muted/20 p-4 md:grid-cols-2"><div className="space-y-1.5"><RequiredLabel>اسم ولي الأمر</RequiredLabel><Input required value={newParent.fullName} onChange={(event) => setNewParent({ ...newParent, fullName: event.target.value })} /></div><div className="space-y-1.5"><RequiredLabel>بريد ولي الأمر</RequiredLabel><Input required type="email" value={newParent.email} onChange={(event) => setNewParent({ ...newParent, email: event.target.value })} /></div><div className="space-y-1.5"><RequiredLabel>رقم الهاتف</RequiredLabel><Input required value={newParent.phone} onChange={(event) => setNewParent({ ...newParent, phone: event.target.value })} /></div><div className="space-y-1.5"><RequiredLabel>رقم واتساب</RequiredLabel><Input required value={newParent.whatsappNumber} onChange={(event) => setNewParent({ ...newParent, whatsappNumber: event.target.value })} /></div><div className="space-y-1.5"><RequiredLabel>كلمة مرور ولي الأمر</RequiredLabel><Input required minLength={8} value={newParent.password} onChange={(event) => setNewParent({ ...newParent, password: event.target.value })} /></div></div>}</div>

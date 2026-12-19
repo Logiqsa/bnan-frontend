@@ -415,7 +415,7 @@ export function AdminSubscriptionDetail() {
         </Button>
         <Card>
           <CardHeader className="flex-row items-center justify-between gap-3">
-            <CardTitle>تفاصيل الاشتراك</CardTitle>{subscription?.student?.id && <div className="flex flex-wrap gap-2"><Button variant="outline" onClick={() => navigate(`/admin/manual-subscriptions?tab=renew&studentId=${encodeURIComponent(subscription.student!.id!)}`)}><RotateCw className="ml-1 h-4 w-4" />تجديد يدوي</Button>{subscription.canCancelManual && <Button variant="destructive" onClick={() => setConfirmCancel(true)}><Trash2 className="ml-1 h-4 w-4" />إلغاء الاشتراك</Button>}</div>}
+            <CardTitle>تفاصيل الاشتراك</CardTitle>{subscription?.student?.id && <div className="flex flex-wrap gap-2"><Button variant="outline" onClick={() => navigate(`/admin/manual-subscriptions?tab=renew&studentId=${encodeURIComponent(subscription.student!.id!)}`)}><RotateCw className="ml-1 h-4 w-4" />تجديد يدوي</Button><Button variant="outline" onClick={() => navigate(`/admin/manual-subscriptions?tab=add-subject&studentId=${encodeURIComponent(subscription.student!.id!)}`)}>إضافة مادة</Button>{subscription.canCancelManual && <Button variant="destructive" onClick={() => setConfirmCancel(true)}><Trash2 className="ml-1 h-4 w-4" />إلغاء الاشتراك</Button>}</div>}
           </CardHeader>
           <CardContent>
             {query.isLoading ? (

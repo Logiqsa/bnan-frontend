@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowRight, BookPlus, CheckCircle2, CreditCard, Loader2, RefreshCw, Star } from "lucide-react";
-import { Link } from "react-router-dom";
+import { Link, useParams } from "react-router-dom";
 import DashboardLayout from "@/layouts/DashboardLayout";
 import { catalogApi, type PackageOption } from "@/api/catalogApi";
 import {
@@ -18,6 +18,7 @@ import { gulfPaymentDraftStore } from "@/lib/tamaraDraft";
 import { studentSubjectsQueryKey } from "@/api/studentSubjectsApi";
 import { studentSubscriptionApi, studentSubscriptionsQueryKey } from "@/api/studentSubscriptionApi";
 import { useLanguage } from "@/i18n/LanguageContext";
+import { parentApi, parentChildAvailableSubjectsQueryKey, parentChildrenSubscriptionsQueryKey } from "@/api/parentApi";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -53,6 +54,10 @@ const packageDetail = (item: PackageOption, pick: (ar: string, en: string) => st
 
 export default function StudentAddSubject() {
   const { language, pick } = useLanguage();
+  // When opened from the parent portal the route carries the child's student id.
+  const { studentId: childId } = useParams<{ studentId?: string }>();
+  const isParent = Boolean(childId);
+  const backPath = isParent ? "/portal/parent/children" : "/portal/student/subjects";
   const queryClient = useQueryClient();
   const [subjectIds, setSubjectIds] = useState<string[]>([]);
   const [packageId, setPackageId] = useState("");
@@ -70,12 +75,23 @@ export default function StudentAddSubject() {
   const checkoutLocked = useRef(false);
 
   const subjectsQuery = useQuery({
-    queryKey: studentAvailableSubjectsQueryKey,
-    queryFn: studentSubjectRequestsApi.availableSubjects,
+    queryKey: isParent ? parentChildAvailableSubjectsQueryKey(childId!) : studentAvailableSubjectsQueryKey,
+    queryFn: isParent ? () => parentApi.childAvailableSubjects(childId!) : studentSubjectRequestsApi.availableSubjects,
     staleTime: 30_000,
     retry: 1,
   });
-  const subscriptionsQuery = useQuery({ queryKey: studentSubscriptionsQueryKey, queryFn: studentSubscriptionApi.get, staleTime: 30_000, retry: 1 });
+  const subscriptionsQuery = useQuery({
+    queryKey: isParent ? [...parentChildrenSubscriptionsQueryKey, childId] : studentSubscriptionsQueryKey,
+    queryFn: isParent
+      ? async () => {
+        const child = (await parentApi.getChildrenSubscriptions()).find((item) => item.student.id === childId);
+        return { subscription: child?.subscription ?? null, subscriptions: child?.subscriptions ?? [], childName: child?.student.fullName };
+      }
+      : studentSubscriptionApi.get,
+    staleTime: 30_000,
+    retry: 1,
+  });
+  const childName = isParent ? (subscriptionsQuery.data as { childName?: string } | undefined)?.childName : undefined;
   const curriculumId = subjectsQuery.data?.curriculum.id || "";
   const registrationMode = subjectsQuery.data?.curriculum.registrationMode;
   const hasSelectableSubject = Boolean(subjectsQuery.data?.subjects.some((item) => item.isSelectable === true));
@@ -95,7 +111,9 @@ export default function StudentAddSubject() {
   const allowsMultipleSubjects = addingToSharedSubscription || selectedPackage?.accessScope === "shared_subjects";
 
   const checkout = useMutation({
-    mutationFn: (body: SubjectRequestCheckoutBody) => studentSubjectRequestsApi.checkout(body, idempotencyKey),
+    mutationFn: (body: SubjectRequestCheckoutBody) => isParent
+      ? parentApi.childSubjectCheckout(childId!, body, idempotencyKey)
+      : studentSubjectRequestsApi.checkout(body, idempotencyKey),
     onSuccess: (result) => {
       if (!result.paymentId?.trim() || !result.checkoutUrl?.trim() || !isValidCheckoutUrl(result.checkoutUrl)) {
         checkoutLocked.current = false;
@@ -122,7 +140,9 @@ export default function StudentAddSubject() {
   });
 
   const directRequest = useMutation({
-    mutationFn: (body: DirectSubjectRequestBody) => studentSubjectRequestsApi.requestAdditional(body),
+    mutationFn: (body: DirectSubjectRequestBody) => isParent
+      ? parentApi.childRequestAdditional(childId!, body)
+      : studentSubjectRequestsApi.requestAdditional(body),
     onSuccess: (requests) => {
       checkoutLocked.current = false;
       const created = requests[0];
@@ -131,8 +151,13 @@ export default function StudentAddSubject() {
         return;
       }
       setCreatedRequest(created);
-      void queryClient.invalidateQueries({ queryKey: studentAvailableSubjectsQueryKey });
-      void queryClient.invalidateQueries({ queryKey: studentSubjectsQueryKey });
+      if (isParent) {
+        void queryClient.invalidateQueries({ queryKey: parentChildAvailableSubjectsQueryKey(childId!) });
+        void queryClient.invalidateQueries({ queryKey: parentChildrenSubscriptionsQueryKey });
+      } else {
+        void queryClient.invalidateQueries({ queryKey: studentAvailableSubjectsQueryKey });
+        void queryClient.invalidateQueries({ queryKey: studentSubjectsQueryKey });
+      }
     },
     onError: (reason) => {
       checkoutLocked.current = false;
@@ -181,15 +206,15 @@ export default function StudentAddSubject() {
   };
 
   return <DashboardLayout><div className="mx-auto w-full max-w-5xl space-y-6" dir={language === "ar" ? "rtl" : "ltr"}>
-    <header className="rounded-2xl border bg-card p-5 shadow-sm sm:p-6"><div className="flex flex-wrap items-center justify-between gap-4"><div className="flex min-w-0 items-center gap-3"><span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary"><BookPlus className="h-5 w-5" /></span><div><h1 className="text-2xl font-bold">{pick("إضافة مادة", "Add subject")}</h1><p className="mt-1 text-sm text-muted-foreground">{pick("اختر مادة واحدة وباقة وطريقة الدفع.", "Choose one subject, package, and payment method.")}</p></div></div><Button asChild variant="outline"><Link to="/portal/student/subjects"><ArrowRight className="h-4 w-4" />{pick("العودة إلى موادي", "Back to subjects")}</Link></Button></div></header>
+    <header className="rounded-2xl border bg-card p-5 shadow-sm sm:p-6"><div className="flex flex-wrap items-center justify-between gap-4"><div className="flex min-w-0 items-center gap-3"><span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary"><BookPlus className="h-5 w-5" /></span><div><h1 className="text-2xl font-bold">{isParent ? pick(`إضافة مادة${childName ? ` لـ ${childName}` : ""}`, `Add subject${childName ? ` for ${childName}` : ""}`) : pick("إضافة مادة", "Add subject")}</h1><p className="mt-1 text-sm text-muted-foreground">{pick("اختر مادة واحدة وباقة وطريقة الدفع.", "Choose one subject, package, and payment method.")}</p></div></div><Button asChild variant="outline"><Link to={backPath}><ArrowRight className="h-4 w-4" />{isParent ? pick("العودة إلى الأبناء", "Back to children") : pick("العودة إلى موادي", "Back to subjects")}</Link></Button></div></header>
 
     {subjectsQuery.isLoading ? <div className="space-y-4" aria-label={pick("جاري تحميل المواد المتاحة", "Loading available subjects")}><Skeleton className="h-44 rounded-2xl" /><Skeleton className="h-64 rounded-2xl" /></div>
       : subjectsQuery.isError ? <Card><CardContent className="flex flex-col items-center gap-4 p-10 text-center"><p className="text-destructive">{pick("تعذر تحميل المواد المتاحة", "Unable to load available subjects")}</p><Button variant="outline" onClick={() => void subjectsQuery.refetch()} disabled={subjectsQuery.isFetching}><RefreshCw className={`h-4 w-4 ${subjectsQuery.isFetching ? "animate-spin" : ""}`} />{pick("إعادة المحاولة", "Retry")}</Button></CardContent></Card>
       : registrationMode !== "egyptian" && registrationMode !== "gulf" ? <Card><CardContent className="p-10 text-center text-destructive">{pick("تعذر تحديد نظام تسجيل الطالب من بيانات المنهج.", "Unable to determine the student's registration mode from curriculum data.")}</CardContent></Card>
-      : createdRequest ? <Card><CardContent className="space-y-4 p-10 text-center"><CheckCircle2 className="mx-auto h-12 w-12 text-green-600" /><h2 className="text-xl font-bold">{pick("تم إرسال طلب المادة", "Subject request submitted")}</h2><p className="text-muted-foreground">{createdRequest.status === "awaiting_admin_approval" ? pick("الطلب في انتظار مراجعة الإدارة والموافقة عليه.", "The request is awaiting admin review and approval.") : `${pick("حالة الطلب", "Request status")}: ${createdRequest.status}`}</p><Button asChild><Link to="/portal/student/subjects">{pick("العودة إلى موادي", "Back to subjects")}</Link></Button></CardContent></Card>
+      : createdRequest ? <Card><CardContent className="space-y-4 p-10 text-center"><CheckCircle2 className="mx-auto h-12 w-12 text-green-600" /><h2 className="text-xl font-bold">{pick("تم إرسال طلب المادة", "Subject request submitted")}</h2><p className="text-muted-foreground">{createdRequest.status === "awaiting_admin_approval" ? pick("الطلب في انتظار مراجعة الإدارة والموافقة عليه.", "The request is awaiting admin review and approval.") : `${pick("حالة الطلب", "Request status")}: ${createdRequest.status}`}</p><Button asChild><Link to={backPath}>{isParent ? pick("العودة إلى الأبناء", "Back to children") : pick("العودة إلى موادي", "Back to subjects")}</Link></Button></CardContent></Card>
       : selectableSubjects.length === 0 ? <Card><CardContent className="p-12 text-center"><BookPlus className="mx-auto mb-3 h-9 w-9 text-muted-foreground" /><p className="font-semibold">{pick("لا توجد مواد متاحة للإضافة حاليًا", "No subjects are currently available to add")}</p><p className="mt-2 text-sm text-muted-foreground">{pick("يمكنك مراجعة حالة طلبات المواد الحالية من القائمة أدناه.", "You can review current subject request statuses below.")}</p>{subjectsQuery.data?.subjects.some((item) => item.requestStatus) && <div className="mt-4 flex flex-wrap justify-center gap-2">{subjectsQuery.data.subjects.filter((item) => item.requestStatus).map((item) => <Badge key={item.id} variant="secondary">{item.name}: {item.requestStatus}</Badge>)}</div>}</CardContent></Card>
       : <div className="space-y-6">
-        <Card><CardHeader><CardTitle>{pick("1. اختيار المواد", "1. Select subjects")}</CardTitle></CardHeader><CardContent><div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{subjectsQuery.data?.subjects.map((subject) => <Label key={subject.id} htmlFor={`subject-${subject.id}`} className={`flex min-w-0 items-center gap-3 rounded-xl border p-4 ${subject.isSelectable ? "cursor-pointer hover:border-primary/50" : "cursor-not-allowed bg-muted/50 text-muted-foreground"}`}><input id={`subject-${subject.id}`} type="checkbox" disabled={!subject.isSelectable} checked={subjectIds.includes(subject.id)} onChange={(event) => setSubjectIds((current) => event.target.checked ? (allowsMultipleSubjects ? [...current, subject.id] : [subject.id]) : current.filter((id) => id !== subject.id))} className="h-4 w-4 accent-primary" /><span className="min-w-0 flex-1 break-words">{subject.name}</span>{subject.requestStatus && <Badge variant="secondary" className="shrink-0">{subject.requestStatus}</Badge>}</Label>)}</div><p className="mt-3 text-sm text-muted-foreground">{pick(`تم اختيار ${selectedSubjects.length} مادة`, `${selectedSubjects.length} subject(s) selected`)}{!allowsMultipleSubjects && selectedPackage && ` • ${pick("مادة واحدة لهذه الباقة", "One subject for this package")}`}</p>{addingToSharedSubscription && <p className="mt-2 rounded-lg bg-primary/10 p-3 text-sm text-primary">{pick("سيتم إرسال المواد إلى الباقة المشتركة الحالية بدون دفع.", "The selected subjects will be added to your current shared subscription without payment.")}</p>}</CardContent></Card>
+        <Card><CardHeader><CardTitle>{pick("1. اختيار المواد", "1. Select subjects")}</CardTitle></CardHeader><CardContent><div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{subjectsQuery.data?.subjects.map((subject) => <Label key={subject.id} htmlFor={`subject-${subject.id}`} className={`flex min-w-0 items-center gap-3 rounded-xl border p-4 ${subject.isSelectable ? "cursor-pointer hover:border-primary/50" : "cursor-not-allowed bg-muted/50 text-muted-foreground"}`}><input id={`subject-${subject.id}`} type="checkbox" disabled={!subject.isSelectable} checked={subjectIds.includes(subject.id)} onChange={(event) => setSubjectIds((current) => event.target.checked ? (allowsMultipleSubjects ? [...current, subject.id] : [subject.id]) : current.filter((id) => id !== subject.id))} className="h-4 w-4 accent-primary" /><span className="min-w-0 flex-1 break-words">{subject.name}</span>{subject.requestStatus && <Badge variant="secondary" className="shrink-0">{subject.requestStatus}</Badge>}</Label>)}</div><p className="mt-3 text-sm text-muted-foreground">{pick(`تم اختيار ${selectedSubjects.length} مادة`, `${selectedSubjects.length} subject(s) selected`)}{!allowsMultipleSubjects && selectedPackage && ` • ${pick("مادة واحدة لهذه الباقة", "One subject for this package")}`}</p>{addingToSharedSubscription && <p className="mt-2 rounded-lg bg-primary/10 p-3 text-sm text-primary">{pick("سيتم إرسال المواد إلى الباقة المشتركة الحالية بدون دفع.", isParent ? "The selected subjects will be added to your child's current shared subscription without payment." : "The selected subjects will be added to your current shared subscription without payment.")}</p>}</CardContent></Card>
 
         {selectedSubjects.length > 0 && <Card><CardHeader><CardTitle>{pick("ملاحظات المواد", "Subject notes")}</CardTitle></CardHeader><CardContent className="space-y-4">{selectedSubjects.map((subject) => <div key={subject.id}><Label htmlFor={`subject-note-${subject.id}`}>{subject.name}</Label><Textarea id={`subject-note-${subject.id}`} maxLength={2000} value={subjectNotes[subject.id] || ""} onChange={(event) => setSubjectNotes((current) => ({ ...current, [subject.id]: event.target.value }))} placeholder={pick("ملاحظات خاصة بهذه المادة (اختياري)", "Notes for this subject (optional)")} /></div>)}</CardContent></Card>}
 

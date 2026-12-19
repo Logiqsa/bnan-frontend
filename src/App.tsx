@@ -23,6 +23,7 @@ import { PortalAuthProvider } from "@/portal/PortalAuthContext";
 import PortalLogin from "@/portal/PortalLogin";
 import ForgotPassword from "@/portal/ForgotPassword";
 import ParentSchedule from "@/portal/ParentSchedule";
+import ParentChildren from "@/portal/ParentChildren";
 import TeacherSignup from "@/portal/TeacherSignup";
 import TeacherDashboard from "@/portal/TeacherDashboard";
 import TeacherRequests from "@/portal/TeacherRequests";
@@ -207,6 +208,9 @@ export default function App() {
                     <Route path="/portal/parent-app" element={<Navigate to="/portal/parent/schedule" replace />} />
                     <Route path="/portal/parent/schedule" element={<PortalGuard role="parent"><ParentSchedule /></PortalGuard>} />
                     <Route path="/portal/parent/certificates" element={<PortalGuard role="parent"><StudentCertificates /></PortalGuard>} />
+                    <Route path="/portal/parent/children" element={<PortalGuard role="parent"><ParentChildren /></PortalGuard>} />
+                    <Route path="/portal/parent/children/:studentId/subjects/add" element={<PortalGuard role="parent"><StudentAddSubject /></PortalGuard>} />
+                    <Route path="/portal/parent/children/:studentId/subscriptions/:subscriptionId/renew" element={<PortalGuard role="parent"><StudentSubscriptionRenewal /></PortalGuard>} />
                     <Route
                       path="/portal/teacher/signup"
                       element={<TeacherSignup />}

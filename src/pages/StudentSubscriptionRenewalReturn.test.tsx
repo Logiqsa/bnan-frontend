@@ -4,6 +4,7 @@ import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { studentHomeQueryKey } from "@/api/studentHomeApi";
 import { studentSubscriptionsQueryKey } from "@/api/studentSubscriptionApi";
+import { parentChildrenSubscriptionsQueryKey } from "@/api/parentApi";
 import StudentSubscriptionRenewalReturn from "./StudentSubscriptionRenewalReturn";
 
 const mocks = vi.hoisted(() => ({
@@ -69,11 +70,30 @@ describe("StudentSubscriptionRenewalReturn", () => {
     mocks.reconcile.mockReset();
   });
 
-  it("requires authenticated Student access", () => {
+  it("requires an authenticated student or parent", () => {
     mocks.auth.user = null;
     renderPage();
-    expect(screen.getByText("يلزم تسجيل دخول الطالب")).toBeInTheDocument();
+    expect(screen.getByText("يلزم تسجيل الدخول")).toBeInTheDocument();
     expect(mocks.status).not.toHaveBeenCalled();
+  });
+
+  it("rejects other roles", () => {
+    mocks.auth.user = { id: "teacher-1", role: "teacher" };
+    renderPage();
+    expect(screen.getByText("يلزم تسجيل الدخول")).toBeInTheDocument();
+    expect(mocks.status).not.toHaveBeenCalled();
+  });
+
+  it("lets a parent verify a child's renewal and refreshes the children subscriptions", async () => {
+    mocks.auth.user = { id: "parent-1", role: "parent" };
+    mocks.status.mockResolvedValue({ paymentId: "payment-1", status: "completed" });
+    const { invalidate } = renderPage();
+    expect(await screen.findByText("تم تجديد الاشتراك بنجاح")).toBeInTheDocument();
+    expect(mocks.status).toHaveBeenCalledWith("payment-1");
+    await waitFor(() => {
+      expect(invalidate).toHaveBeenCalledWith({ queryKey: parentChildrenSubscriptionsQueryKey });
+    });
+    expect(screen.getByRole("link", { name: "عرض الاشتراكات" })).toHaveAttribute("href", "/portal/parent/children");
   });
 
   it("loads status and treats only completed as success", async () => {

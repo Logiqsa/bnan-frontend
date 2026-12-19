@@ -427,6 +427,12 @@ export const roleNavItems: Record<string, NavItem[]> = {
   ],
   parent: [
     {
+      label: "الأبناء والاشتراكات",
+      labelEn: "Children & subscriptions",
+      icon: Users,
+      path: "/portal/parent/children",
+    },
+    {
       label: "جداول الأبناء",
       labelEn: "Children schedules",
       icon: Calendar,
@@ -723,7 +729,7 @@ const SidebarContent = ({
       "/portal/student/subscriptions", "/portal/student/notifications", "/portal/student/messages",
       "/portal/student/subject-requests", "/portal/student/change-requests",
     ]),
-    parent: new Set(["/portal/parent/schedule", "/portal/parent/certificates"]),
+    parent: new Set(["/portal/parent/children", "/portal/parent/schedule", "/portal/parent/certificates"]),
     supervisor: new Set([
       "/portal/supervisor/classrooms", "/portal/supervisor/schedule", "/portal/supervisor/messages",
     ]),

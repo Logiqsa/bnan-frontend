@@ -28,6 +28,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useLanguage } from "@/i18n/LanguageContext";
 import DashboardLayout from "@/layouts/DashboardLayout";
 import { gulfPaymentDraftStore } from "@/lib/tamaraDraft";
+import { parentApi, parentChildrenQueryKey, parentChildrenSubscriptionsQueryKey } from "@/api/parentApi";
 
 const studentRenewalPackagesQueryKey = (curriculumId: string) =>
   ["student-renewal-packages", curriculumId] as const;
@@ -75,7 +76,10 @@ const renewalErrorMessage = (reason: unknown, pick: (ar: string, en: string) => 
 };
 
 export default function StudentSubscriptionRenewal() {
-  const { subscriptionId } = useParams<{ subscriptionId: string }>();
+  // studentId is present when a parent renews a child's subscription from the parent portal.
+  const { subscriptionId, studentId: childId } = useParams<{ subscriptionId: string; studentId?: string }>();
+  const isParent = Boolean(childId);
+  const backPath = isParent ? "/portal/parent/children" : "/portal/student/subscriptions";
   const { language, pick } = useLanguage();
   const queryClient = useQueryClient();
   const [packageId, setPackageId] = useState("");
@@ -94,17 +98,31 @@ export default function StudentSubscriptionRenewal() {
   const submissionLocked = useRef(false);
 
   const subscriptionsQuery = useQuery({
-    queryKey: studentSubscriptionsQueryKey,
-    queryFn: studentSubscriptionApi.get,
+    queryKey: isParent ? [...parentChildrenSubscriptionsQueryKey, childId] : studentSubscriptionsQueryKey,
+    queryFn: isParent
+      ? async () => {
+        const child = (await parentApi.getChildrenSubscriptions()).find((item) => item.student.id === childId);
+        return { subscription: child?.subscription ?? null, subscriptions: child?.subscriptions ?? [] };
+      }
+      : studentSubscriptionApi.get,
     staleTime: 60_000,
     retry: 1,
   });
   const homeQuery = useQuery({
     queryKey: studentHomeQueryKey,
     queryFn: studentHomeApi.get,
+    enabled: !isParent,
     staleTime: 60_000,
     retry: 1,
   });
+  const childQuery = useQuery({
+    queryKey: parentChildrenQueryKey,
+    queryFn: async () => (await parentApi.getChildren()).data,
+    enabled: isParent,
+    staleTime: 60_000,
+    retry: 1,
+  });
+  const child = childQuery.data?.find((item) => item.id === childId);
   const subscriptions = useMemo(
     () => subscriptionsQuery.data?.subscriptions.length
       ? subscriptionsQuery.data.subscriptions
@@ -117,7 +135,9 @@ export default function StudentSubscriptionRenewal() {
     () => subscriptions.find((item) => item.id === subscriptionId),
     [subscriptionId, subscriptions],
   );
-  const curriculum = homeQuery.data?.student.curriculum;
+  const curriculum = isParent
+    ? (child?.curriculum ? { ...child.curriculum, registrationMode: child.registrationMode || undefined } : undefined)
+    : homeQuery.data?.student.curriculum;
   const registrationMode = curriculum?.registrationMode;
   const eligible = subscription?.canRenew === true && subscription.hasPendingRenewal !== true;
   const canLoadPackages = Boolean(
@@ -135,19 +155,22 @@ export default function StudentSubscriptionRenewal() {
     [packagesQuery.data],
   );
   const privateContext = subscription ? getPrivateRenewalContext(subscription) : null;
-  const loading = subscriptionsQuery.isLoading || homeQuery.isLoading;
-  const queryError = subscriptionsQuery.isError || homeQuery.isError;
+  const contextQuery = isParent ? childQuery : homeQuery;
+  const loading = subscriptionsQuery.isLoading || contextQuery.isLoading;
+  const queryError = subscriptionsQuery.isError || contextQuery.isError;
 
   const retryBaseData = () => {
     if (subscriptionsQuery.isError) void subscriptionsQuery.refetch();
-    if (homeQuery.isError) void homeQuery.refetch();
+    if (contextQuery.isError) void contextQuery.refetch();
   };
 
   const invalidateStudentData = async () => {
-    await Promise.all([
-      queryClient.invalidateQueries({ queryKey: studentSubscriptionsQueryKey }),
-      queryClient.invalidateQueries({ queryKey: studentHomeQueryKey }),
-    ]);
+    await Promise.all(isParent
+      ? [queryClient.invalidateQueries({ queryKey: parentChildrenSubscriptionsQueryKey })]
+      : [
+        queryClient.invalidateQueries({ queryKey: studentSubscriptionsQueryKey }),
+        queryClient.invalidateQueries({ queryKey: studentHomeQueryKey }),
+      ]);
   };
 
   const egyptianRenewal = useMutation({
@@ -216,6 +239,7 @@ export default function StudentSubscriptionRenewal() {
     }
 
     const common = {
+      ...(isParent ? { studentId: childId } : {}),
       packageId: selectedPackage.id,
       ...(privateContext?.subscriptionId ? { subscriptionId: privateContext.subscriptionId } : {}),
       ...(privateContext?.subjectId ? { subjectId: privateContext.subjectId } : {}),
@@ -260,9 +284,9 @@ export default function StudentSubscriptionRenewal() {
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div className="flex min-w-0 items-center gap-3">
               <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary"><CreditCard className="h-5 w-5" /></span>
-              <div className="min-w-0"><h1 className="text-2xl font-bold">{pick("تجديد الاشتراك", "Renew subscription")}</h1><p className="mt-1 text-sm text-muted-foreground">{pick("اختر باقة التجديد وجهّز بيانات الطلب.", "Choose a renewal package and prepare the request details.")}</p></div>
+              <div className="min-w-0"><h1 className="text-2xl font-bold">{isParent && child?.fullName ? pick(`تجديد اشتراك ${child.fullName}`, `Renew ${child.fullName}'s subscription`) : pick("تجديد الاشتراك", "Renew subscription")}</h1><p className="mt-1 text-sm text-muted-foreground">{pick("اختر باقة التجديد وجهّز بيانات الطلب.", "Choose a renewal package and prepare the request details.")}</p></div>
             </div>
-            <Button asChild variant="outline"><Link to="/portal/student/subscriptions"><ArrowRight className="h-4 w-4" />{pick("العودة إلى الاشتراكات", "Back to subscriptions")}</Link></Button>
+            <Button asChild variant="outline"><Link to={backPath}><ArrowRight className="h-4 w-4" />{isParent ? pick("العودة إلى الأبناء", "Back to children") : pick("العودة إلى الاشتراكات", "Back to subscriptions")}</Link></Button>
           </div>
         </header>
 

@@ -12,6 +12,7 @@ import { studentSubscriptionsQueryKey } from "@/api/studentSubscriptionApi";
 import logo from "@/assets/logo-bnan.png";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { parentChildrenSubscriptionsQueryKey } from "@/api/parentApi";
 import { gulfPaymentDraftStore } from "@/lib/tamaraDraft";
 import { usePortalAuth } from "@/portal/PortalAuthContext";
 
@@ -33,9 +34,12 @@ export default function StudentSubscriptionRenewalReturn() {
   const [result, setResult] = useState<GulfRenewalStatusResult | null>(null);
   const [loading, setLoading] = useState(Boolean(draft));
   const [error, setError] = useState("");
+  const isParent = user?.role === "parent";
+  const allowedRole = user?.role === "student" || isParent;
+  const backPath = isParent ? "/portal/parent/children" : "/portal/student/subscriptions";
 
   const verify = useCallback(async () => {
-    if (!draft || user?.role !== "student") return;
+    if (!draft || !allowedRole) return;
     setLoading(true);
     setError("");
     try {
@@ -45,10 +49,12 @@ export default function StudentSubscriptionRenewalReturn() {
       setResult(status);
       if (status.status === "completed") {
         gulfPaymentDraftStore.clear();
-        await Promise.all([
-          queryClient.invalidateQueries({ queryKey: studentSubscriptionsQueryKey }),
-          queryClient.invalidateQueries({ queryKey: studentHomeQueryKey }),
-        ]);
+        await Promise.all(isParent
+          ? [queryClient.invalidateQueries({ queryKey: parentChildrenSubscriptionsQueryKey })]
+          : [
+            queryClient.invalidateQueries({ queryKey: studentSubscriptionsQueryKey }),
+            queryClient.invalidateQueries({ queryKey: studentHomeQueryKey }),
+          ]);
       }
     } catch (reason) {
       setError(
@@ -59,7 +65,7 @@ export default function StudentSubscriptionRenewalReturn() {
     } finally {
       setLoading(false);
     }
-  }, [draft, queryClient, user?.role]);
+  }, [draft, queryClient, allowedRole, isParent]);
 
   useEffect(() => {
     if (!authLoading) void verify();
@@ -76,13 +82,13 @@ export default function StudentSubscriptionRenewalReturn() {
           {authLoading ? (
             <>
               <Loader2 className="mx-auto h-12 w-12 animate-spin text-primary" />
-              <h1 className="text-xl font-bold">جاري التحقق من جلسة الطالب...</h1>
+              <h1 className="text-xl font-bold">جاري التحقق من الجلسة...</h1>
             </>
-          ) : !user || user.role !== "student" ? (
+          ) : !user || !allowedRole ? (
             <>
-              <h1 className="text-xl font-bold">يلزم تسجيل دخول الطالب</h1>
+              <h1 className="text-xl font-bold">يلزم تسجيل الدخول</h1>
               <p className="text-sm text-muted-foreground">
-                سجّل الدخول بحساب الطالب للتحقق من حالة تجديد الاشتراك.
+                سجّل الدخول بحساب الطالب أو ولي الأمر للتحقق من حالة تجديد الاشتراك.
               </p>
               <Button asChild><Link to="/portal/login">تسجيل الدخول</Link></Button>
             </>
@@ -92,7 +98,7 @@ export default function StudentSubscriptionRenewalReturn() {
               <p className="text-sm text-muted-foreground">
                 لم نعثر على بيانات دفع صالحة مرتبطة بتجديد اشتراك.
               </p>
-              <Button asChild><Link to="/portal/student/subscriptions">العودة إلى الاشتراكات</Link></Button>
+              <Button asChild><Link to={backPath}>العودة إلى الاشتراكات</Link></Button>
             </>
           ) : loading ? (
             <>
@@ -107,14 +113,14 @@ export default function StudentSubscriptionRenewalReturn() {
               <span className="mx-auto grid h-14 w-14 place-items-center rounded-full bg-green-100 text-green-700"><Check /></span>
               <h1 className="text-2xl font-bold">تم تجديد الاشتراك بنجاح</h1>
               <p className="text-sm text-muted-foreground">تم تأكيد الدفع وإنشاء الاشتراك الجديد.</p>
-              <Button asChild><Link to="/portal/student/subscriptions">عرض الاشتراكات</Link></Button>
+              <Button asChild><Link to={backPath}>عرض الاشتراكات</Link></Button>
             </>
           ) : result && failedStatuses.has(result.status) ? (
             <>
               <span className="mx-auto grid h-14 w-14 place-items-center rounded-full bg-destructive/10 text-destructive"><X /></span>
               <h1 className="text-2xl font-bold">لم يكتمل تجديد الاشتراك</h1>
               <p className="text-sm text-muted-foreground">حالة العملية: {result.status}</p>
-              <Button asChild variant="outline"><Link to="/portal/student/subscriptions">العودة إلى الاشتراكات</Link></Button>
+              <Button asChild variant="outline"><Link to={backPath}>العودة إلى الاشتراكات</Link></Button>
             </>
           ) : (
             <>
@@ -124,7 +130,7 @@ export default function StudentSubscriptionRenewalReturn() {
                   ? `حالة العملية: ${result.status}`
                   : "لم تصل نتيجة نهائية بعد."}
               </p>
-              <Button asChild variant="outline"><Link to="/portal/student/subscriptions">العودة إلى الاشتراكات</Link></Button>
+              <Button asChild variant="outline"><Link to={backPath}>العودة إلى الاشتراكات</Link></Button>
             </>
           )}
 

@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { MemoryRouter } from "react-router-dom";
+import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { LanguageProvider } from "@/i18n/LanguageContext";
 import StudentAddSubject from "./StudentAddSubject";
@@ -12,6 +12,10 @@ const mocks = vi.hoisted(() => ({
   requestAdditional: vi.fn(),
   saveDraft: vi.fn(),
   subscriptions: vi.fn(),
+  childAvailable: vi.fn(),
+  childCheckout: vi.fn(),
+  childRequest: vi.fn(),
+  childrenSubscriptions: vi.fn(),
 }));
 
 vi.mock("@/layouts/DashboardLayout", () => ({ default: ({ children }: { children: React.ReactNode }) => <main>{children}</main> }));
@@ -30,6 +34,15 @@ vi.mock("@/api/catalogApi", async (importOriginal) => ({
 vi.mock("@/api/studentSubscriptionApi", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/api/studentSubscriptionApi")>()),
   studentSubscriptionApi: { get: mocks.subscriptions },
+}));
+vi.mock("@/api/parentApi", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/api/parentApi")>()),
+  parentApi: {
+    childAvailableSubjects: mocks.childAvailable,
+    childSubjectCheckout: mocks.childCheckout,
+    childRequestAdditional: mocks.childRequest,
+    getChildrenSubscriptions: mocks.childrenSubscriptions,
+  },
 }));
 vi.mock("@/lib/tamaraDraft", () => ({ gulfPaymentDraftStore: { saveSubjectRequest: mocks.saveDraft } }));
 
@@ -152,5 +165,26 @@ describe("StudentAddSubject", () => {
     expect(await screen.findByText("تعذر تحميل المواد المتاحة", {}, { timeout: 3_000 })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "إعادة المحاولة" }));
     expect(await screen.findByText("الرياضيات")).toBeInTheDocument();
+  });
+
+  it("lets a parent add a subject for a child through the parent endpoints", async () => {
+    mocks.childAvailable.mockResolvedValue(response);
+    mocks.childrenSubscriptions.mockResolvedValue([{ student: { id: "child-1", fullName: "سارة" }, subscription: null, subscriptions: [] }]);
+    mocks.childCheckout.mockReturnValue(new Promise(() => undefined));
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
+    render(<MemoryRouter initialEntries={["/portal/parent/children/child-1/subjects/add"]}><QueryClientProvider client={client}><LanguageProvider><Routes><Route path="/portal/parent/children/:studentId/subjects/add" element={<StudentAddSubject />} /></Routes></LanguageProvider></QueryClientProvider></MemoryRouter>);
+    await screen.findByText("الرياضيات");
+    await screen.findByText("عشر ساعات");
+    expect(mocks.childAvailable).toHaveBeenCalledWith("child-1");
+    expect(mocks.available).not.toHaveBeenCalled();
+    expect(await screen.findByText("إضافة مادة لـ سارة")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /العودة إلى الأبناء/ })).toHaveAttribute("href", "/portal/parent/children");
+    fireEvent.click(screen.getByRole("checkbox", { name: /الرياضيات/ }));
+    fireEvent.click(screen.getByRole("radio", { name: /عشر ساعات/ }));
+    fireEvent.click(screen.getByRole("button", { name: "المتابعة إلى الدفع" }));
+    await waitFor(() => expect(mocks.childCheckout).toHaveBeenCalledTimes(1));
+    expect(mocks.childCheckout.mock.calls[0][0]).toBe("child-1");
+    expect(mocks.childCheckout.mock.calls[0][1]).toMatchObject({ subjectId: "subject-1", packageId: "package-1" });
+    expect(mocks.checkout).not.toHaveBeenCalled();
   });
 });

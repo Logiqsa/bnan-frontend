@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { File, Loader2, Paperclip, Send, X } from "lucide-react";
+import { File, Image, Loader2, Music2, Paperclip, Send, Video, X } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -8,6 +8,9 @@ import { courseError } from "@/lib/courseUi";
 import VoiceMessageRecorder from "./VoiceMessageRecorder";
 import {
   TEACHER_CHAT_ALLOWED_MIME_TYPES,
+  TEACHER_CHAT_AUDIO_MIME_TYPES,
+  TEACHER_CHAT_IMAGE_MIME_TYPES,
+  TEACHER_CHAT_VIDEO_MIME_TYPES,
   validateTeacherChatAttachments,
   type TeacherChatAttachmentValidationError,
 } from "./teacherChatAttachmentValidation";
@@ -27,14 +30,19 @@ const formatFileSize = (bytes: number, locale: string) => {
 const FilePreview = ({ file }: { file: File }) => {
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   useEffect(() => {
-    if (!file.type.startsWith("image/") || typeof URL.createObjectURL !== "function") return;
+    if (!/^(image|video)\//.test(file.type) || typeof URL.createObjectURL !== "function") return;
     const url = URL.createObjectURL(file);
     setPreviewUrl(url);
     return () => URL.revokeObjectURL(url);
   }, [file]);
-  return previewUrl
-    ? <img src={previewUrl} alt="" className="h-10 w-10 shrink-0 rounded-md object-cover" />
-    : <span className="grid h-10 w-10 shrink-0 place-items-center rounded-md bg-muted"><File className="h-4 w-4" /></span>;
+  if (previewUrl && file.type.startsWith("image/")) {
+    return <img src={previewUrl} alt="" className="h-10 w-10 shrink-0 rounded-md object-cover" />;
+  }
+  if (previewUrl && file.type.startsWith("video/")) {
+    return <video src={previewUrl} muted className="h-10 w-10 shrink-0 rounded-md bg-black object-cover" />;
+  }
+  const Icon = file.type.startsWith("audio/") ? Music2 : File;
+  return <span className="grid h-10 w-10 shrink-0 place-items-center rounded-md bg-muted"><Icon className="h-4 w-4" /></span>;
 };
 
 const validationMessage = (
@@ -68,6 +76,9 @@ const TeacherChatComposer = ({ onSend }: TeacherChatComposerProps) => {
   const [voiceRecording, setVoiceRecording] = useState(false);
   const sendingRef = useRef(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const imageInputRef = useRef<HTMLInputElement>(null);
+  const videoInputRef = useRef<HTMLInputElement>(null);
+  const audioInputRef = useRef<HTMLInputElement>(null);
   const locale = language === "ar" ? "ar-EG" : "en-US";
 
   const selectFiles = (files: File[]) => {
@@ -148,6 +159,7 @@ const TeacherChatComposer = ({ onSend }: TeacherChatComposerProps) => {
       )}
       {validationError && <p role="alert" className="mb-2 rounded-lg bg-destructive/10 px-3 py-2 text-xs text-destructive">{validationError}</p>}
       <div className="flex min-w-0 items-end gap-2">
+        {/* Keep one all-media input for backwards compatibility and drag-in/browser automation. */}
         <input
           ref={fileInputRef}
           type="file"
@@ -160,6 +172,25 @@ const TeacherChatComposer = ({ onSend }: TeacherChatComposerProps) => {
             event.target.value = "";
           }}
         />
+        {[
+          { ref: imageInputRef, accept: TEACHER_CHAT_IMAGE_MIME_TYPES },
+          { ref: videoInputRef, accept: TEACHER_CHAT_VIDEO_MIME_TYPES },
+          { ref: audioInputRef, accept: TEACHER_CHAT_AUDIO_MIME_TYPES },
+        ].map(({ ref, accept }, index) => (
+          <input
+            key={index}
+            ref={ref}
+            type="file"
+            multiple
+            accept={accept.join(",")}
+            className="sr-only"
+            tabIndex={-1}
+            onChange={(event) => {
+              selectFiles(Array.from(event.target.files || []));
+              event.target.value = "";
+            }}
+          />
+        ))}
         <VoiceMessageRecorder
           disabled={sending}
           className={voiceRecording ? "flex-1" : ""}
@@ -167,17 +198,20 @@ const TeacherChatComposer = ({ onSend }: TeacherChatComposerProps) => {
           onRecorded={sendVoice}
         />
         {!voiceRecording && <>
-          <Button
-            type="button"
-            size="icon"
-            variant="outline"
-            className="h-11 w-11 shrink-0"
-            disabled={sending}
-            onClick={() => fileInputRef.current?.click()}
-            aria-label={pick("إرفاق ملفات", "Attach files")}
-          >
-            <Paperclip className="h-4 w-4" />
-          </Button>
+          <div className="flex shrink-0 items-center gap-1" aria-label={pick("إضافة وسائط أو ملفات", "Add media or files")}>
+            <Button type="button" size="icon" variant="outline" className="h-11 w-11" disabled={sending} onClick={() => imageInputRef.current?.click()} aria-label={pick("إرفاق صور", "Attach images")}>
+              <Image className="h-4 w-4" />
+            </Button>
+            <Button type="button" size="icon" variant="outline" className="hidden h-11 w-11 sm:inline-flex" disabled={sending} onClick={() => videoInputRef.current?.click()} aria-label={pick("إرفاق فيديو", "Attach videos")}>
+              <Video className="h-4 w-4" />
+            </Button>
+            <Button type="button" size="icon" variant="outline" className="hidden h-11 w-11 sm:inline-flex" disabled={sending} onClick={() => audioInputRef.current?.click()} aria-label={pick("إرفاق صوت", "Attach audio")}>
+              <Music2 className="h-4 w-4" />
+            </Button>
+            <Button type="button" size="icon" variant="outline" className="h-11 w-11" disabled={sending} onClick={() => fileInputRef.current?.click()} aria-label={pick("إرفاق ملف أو وسائط أخرى", "Attach a file or other media")}>
+              <Paperclip className="h-4 w-4" />
+            </Button>
+          </div>
           <Textarea
             value={text}
             onChange={(event) => setText(event.target.value)}

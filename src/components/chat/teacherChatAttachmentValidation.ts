@@ -32,6 +32,15 @@ export const TEACHER_CHAT_ALLOWED_MIME_TYPES = [
   "text/plain",
 ] as const;
 
+export const TEACHER_CHAT_IMAGE_MIME_TYPES = TEACHER_CHAT_ALLOWED_MIME_TYPES.filter(
+  (mimeType) => mimeType.startsWith("image/"),
+);
+export const TEACHER_CHAT_VIDEO_MIME_TYPES = TEACHER_CHAT_ALLOWED_MIME_TYPES.filter(
+  (mimeType) => mimeType.startsWith("video/"),
+);
+export const TEACHER_CHAT_AUDIO_MIME_TYPES = TEACHER_CHAT_ALLOWED_MIME_TYPES.filter(
+  (mimeType) => mimeType.startsWith("audio/"),
+);
 const allowedMimeTypes = new Set<string>(TEACHER_CHAT_ALLOWED_MIME_TYPES);
 
 export type TeacherChatAttachmentValidationError =

@@ -40,6 +40,14 @@ describe("TeacherChatComposer", () => {
     expect(screen.getByText("second.pdf")).toBeInTheDocument();
   });
 
+  it("offers dedicated image, video, audio, and general attachment choices", () => {
+    renderComposer();
+    expect(screen.getByRole("button", { name: "Attach images" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Attach videos" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Attach audio" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Attach a file or other media" })).toBeInTheDocument();
+  });
+
   it("rejects selections above the 10-attachment maximum without partially adding them", () => {
     const { input } = renderComposer();
     const files = Array.from({ length: 11 }, (_, index) => file(`${index}.txt`));

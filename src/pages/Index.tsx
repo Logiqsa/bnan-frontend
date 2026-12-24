@@ -8,6 +8,7 @@ import FeaturesSection from "@/components/FeaturesSection";
 import CTASection from "@/components/CTASection";
 import Footer from "@/components/Footer";
 import SEO from "@/components/SEO";
+import { SITE_URL } from "@/lib/site";
 import AnnouncementBanner from "@/components/AnnouncementBanner";
 import AudioTestimonialsSection from "@/components/AudioTestimonialsSection";
 import TestimonialsSection from "@/components/TestimonialsSection";
@@ -23,13 +24,8 @@ const Index = () => {
           "@context": "https://schema.org",
           "@type": "WebSite",
           name: "BNAN Academy",
-          url: "https://bnanacademysa.com",
+          url: SITE_URL,
           inLanguage: "ar",
-          potentialAction: {
-            "@type": "SearchAction",
-            target: "https://bnanacademysa.com/?q={search_term_string}",
-            "query-input": "required name=search_term_string",
-          },
         }}
       />
       <AnnouncementBanner />

@@ -49,8 +49,8 @@ export default function Courses() {
           "Courses | BNAN Academy",
         )}
         description={pick(
-          "اكتشف دورات أكاديمية بنان",
-          "Discover BNAN Academy courses",
+          "دورات وبرامج أونلاين من أكاديمية بنان: نافس، تأسيس الرياضيات واللغة العربية، الحساب الذهني، الخط العربي ودورات المعلمين، بتسجيل فردي أو جماعي.",
+          "Online courses from BNAN Academy: Nafs test preparation, maths and Arabic foundations, mental arithmetic, calligraphy and teacher training.",
         )}
         path="/courses"
       />

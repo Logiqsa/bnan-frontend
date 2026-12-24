@@ -5,7 +5,6 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { testimonialApi, type Testimonial } from "@/api/testimonialApi";
-import LegacyVisibilityToggle from "./LegacyVisibilityToggle";
 
 type Filter = "all" | "pending" | "approved";
 
@@ -59,8 +58,6 @@ const TestimonialRatingsAdmin = () => {
           مراجعة واعتماد التقييمات المُرسلة من نموذج "شاركنا رأيك" في الصفحة الرئيسية
         </p>
       </div>
-
-      <LegacyVisibilityToggle contentKey="testimonialRatings" label="التقييمات النصية القديمة الموجودة داخل الموقع" />
 
       <div className="flex gap-2">
         <Button size="sm" variant={filter === "all" ? "default" : "outline"} onClick={() => changeFilter("all")}>

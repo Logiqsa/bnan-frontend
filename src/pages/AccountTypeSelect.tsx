@@ -2,6 +2,7 @@ import { Link, useSearchParams } from "react-router-dom";
 import { BookOpen, GraduationCap, Home, School, ArrowLeft, Globe } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import logo from "@/assets/logo-bnan.png";
+import SEO from "@/components/SEO";
 import { useLanguage } from "@/i18n/LanguageContext";
 
 const AccountTypeSelect = () => {
@@ -18,6 +19,7 @@ const AccountTypeSelect = () => {
   ];
   return (
     <main className="relative min-h-screen overflow-hidden bg-hero-gradient px-4 py-16" dir={isArabic ? "rtl" : "ltr"}>
+      <SEO title="إنشاء حساب" description="أنشئ حسابك في أكاديمية بنان كطالب أو كمعلم وابدأ رحلتك التعليمية أونلاين." path="/register" />
       <Link
         to="/"
         className="absolute right-4 top-4 md:right-8 md:top-6 z-10 inline-flex items-center gap-2 rounded-full border border-secondary/20 bg-secondary/10 px-4 py-2 text-sm text-white hover:bg-secondary/20 transition-colors"

@@ -1,3 +1,4 @@
+import { trackEvent } from "@/lib/analytics";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import {
@@ -564,6 +565,7 @@ export default function TeacherSignup() {
           diagnosticPhase = "waiting-response";
         },
       );
+      trackEvent("sign_up", { method: "teacher" });
       diagnosticPhase = "success-handling";
       try {
         sessionStorage.removeItem(TEACHER_SIGNUP_DRAFT_KEY);

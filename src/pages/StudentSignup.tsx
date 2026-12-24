@@ -30,6 +30,7 @@ import {
   CollapsibleTrigger,
 } from "@/components/ui/collapsible";
 import { Input } from "@/components/ui/input";
+import { trackEvent } from "@/lib/analytics";
 import logo from "@/assets/logo-bnan.png";
 import LanguageToggle from "@/components/LanguageToggle";
 import { useLanguage } from "@/i18n/LanguageContext";
@@ -585,6 +586,7 @@ export default function StudentSignup({
         whatsappNumber: registrationPhone,
         password: credentials.password,
       });
+      trackEvent("sign_up", { method: "parent" });
       if (response.token)
         tokenStore.set(response.token, response.refreshToken || "");
       setParentCreds(credentials);
@@ -647,6 +649,7 @@ export default function StudentSignup({
           ...(courseStudentType === "course_academic" ? { curriculum: curriculumId } : {}),
           studentType: courseStudentType,
         });
+        trackEvent("sign_up", { method: "course_student" });
         courseRegistrationIntentStore.bindStudent(response.data.student.userId);
         setVerification({ email: studentEmail.trim(), kind: "student" });
         return;
@@ -670,6 +673,7 @@ export default function StudentSignup({
           packageId,
           discountCode: discountCode.trim() || undefined,
         });
+        trackEvent("sign_up", { method: "student" });
         const pendingStudentEmail = studentEmail.trim();
         sessionStorage.removeItem(sessionDraftKey);
         clearStudentSignupDrafts();

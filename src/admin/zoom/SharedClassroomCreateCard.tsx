@@ -159,6 +159,11 @@ export default function SharedClassroomCreateCard({ onCreated }: { onCreated: ()
     return () => { active = false; };
   }, [classroomKind, gradeId]);
   const reset = () => { setOpen(false); setClassroomKind("general"); setName(""); setCurriculumId(""); setGradeId(""); setFirstId(""); setSecondId(""); setStage(""); setSupervisorId(""); setSelectedSubjectIds([]); setSubjectTeachers({}); setSubjectOptions([]); setError(""); };
+  const createdClassroomIdFrom = (classroom: { id?: string; _id?: string }) => {
+    const id = classroom.id || classroom._id;
+    if (!id) throw new Error("CLASSROOM_ID_MISSING");
+    return id;
+  };
   const submit = async () => {
     if (!name.trim() || !supervisorId) return setError("اكتب اسم الفصل وحدد المشرف.");
     if (classroomKind === "shared" && (!first || !second)) return setError("اختر الصفين المطلوب دمجهما.");
@@ -168,10 +173,10 @@ export default function SharedClassroomCreateCard({ onCreated }: { onCreated: ()
       let createdClassroomId = "";
       if (classroomKind === "shared" && first && second) {
         const response = await classroomRecordingsApi.createSharedClassroom({ name: name.trim(), curriculum: first.curriculum, grade: first.grade, supervisorId, classroomKind: "shared", sharedAcademicTargets: [first, second].map(({ curriculum, grade }) => ({ curriculum, grade })), subjects: selectedSubjectIds });
-        createdClassroomId = response.data.classroom.id;
+        createdClassroomId = createdClassroomIdFrom(response.data.classroom);
       } else if (classroomKind !== "shared") {
         const response = await classroomRecordingsApi.createClassroom({ name: name.trim(), curriculum: curriculumId, grade: gradeId, supervisorId, classroomKind, subjects: selectedSubjectIds });
-        createdClassroomId = response.data.classroom.id;
+        createdClassroomId = createdClassroomIdFrom(response.data.classroom);
       }
       await Promise.all(selectedSubjectIds.filter((subjectId) => subjectTeachers[subjectId]).map((subjectId) => adminTeacherAssignmentApi.assign(createdClassroomId, subjectId, subjectTeachers[subjectId])));
       reset(); onCreated();

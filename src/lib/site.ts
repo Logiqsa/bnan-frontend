@@ -1,6 +1,6 @@
 /** Canonical public origin. The live site redirects visitors to the www host. */
 export const SITE_URL = "https://www.bnanacademysa.com";
-export const DEFAULT_SHARE_IMAGE = `${SITE_URL}/og-image-2.jpg`;
+export const DEFAULT_SHARE_IMAGE = `${SITE_URL}/og-image-3.jpg`;
 
 /** Private or transactional areas that must stay out of search results. */
 const PRIVATE_PREFIXES = ["/admin", "/portal", "/payment", "/my-courses"];

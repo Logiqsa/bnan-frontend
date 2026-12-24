@@ -56,6 +56,7 @@ import ClassroomRecordingsAdmin from "@/admin/ClassroomRecordingsAdmin";
 import ClassroomSessionsAdmin from "@/admin/ClassroomSessionsAdmin";
 import LegalPage from "@/pages/LegalPage";
 import { LanguageProvider } from "@/i18n/LanguageContext";
+import PageViewTracker from "@/components/PageViewTracker";
 import ScrollToHash from "@/components/ScrollToHash";
 import ClassroomZoomManagement from "@/admin/zoom/ClassroomZoomManagement";
 import ManualZoomGuard from "@/admin/zoom/ManualZoomGuard";
@@ -139,6 +140,7 @@ export default function App() {
               <Sonner />
               <BrowserRouter>
                 <ContactSettingsProvider><PortalAuthProvider>
+                  <PageViewTracker />
                   <ScrollToHash />
                   <FloatingWhatsApp />
                   <ScrollToTopButton />

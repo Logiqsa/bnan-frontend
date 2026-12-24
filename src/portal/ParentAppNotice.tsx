@@ -5,7 +5,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import LanguageToggle from "@/components/LanguageToggle";
 import { useLanguage } from "@/i18n/LanguageContext";
 import logo from "@/assets/logo-bnan.png";
-import parentAppHint from "@/assets/parent-app-hint.png";
+import parentAppHint from "@/assets/parent-app-hint.webp";
 
 export default function ParentAppNotice() {
   const { isArabic, pick } = useLanguage();

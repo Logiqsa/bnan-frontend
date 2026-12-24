@@ -19,9 +19,9 @@ import {
 import { Button } from "@/components/ui/button";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Input } from "@/components/ui/input";
-import visaImg from "@/assets/payment/visa.png";
-import mastercardImg from "@/assets/payment/mastercard.png";
-import madaImg from "@/assets/payment/mada.png";
+import visaImg from "@/assets/payment/visa.webp";
+import mastercardImg from "@/assets/payment/mastercard.webp";
+import madaImg from "@/assets/payment/mada.webp";
 import tamaraImg from "@/assets/payment/tamara.png";
 
 export default function CourseRegistrationDialog({

@@ -1,13 +1,13 @@
 import React from "react";
 import { Mail, Phone, MapPin } from "lucide-react";
-import logoImg from "@/assets/logo-bnan-no-tagline.png";
+import logoImg from "@/assets/logo-bnan-no-tagline.webp";
 import saudiBusinessCenter from "@/assets/partners/saudi-business-center.png";
 import ministryCommerce from "@/assets/partners/ministry-commerce.png";
 import maroof from "@/assets/partners/maroof.png";
-import visaImg from "@/assets/payment/visa.png";
-import mastercardImg from "@/assets/payment/mastercard.png";
-import applePayImg from "@/assets/payment/apple-pay.png";
-import madaImg from "@/assets/payment/mada.png";
+import visaImg from "@/assets/payment/visa.webp";
+import mastercardImg from "@/assets/payment/mastercard.webp";
+import applePayImg from "@/assets/payment/apple-pay.webp";
+import madaImg from "@/assets/payment/mada.webp";
 import tamaraImg from "@/assets/payment/tamara.png";
 import { Link } from "react-router-dom";
 import { useLanguage } from "@/i18n/LanguageContext";

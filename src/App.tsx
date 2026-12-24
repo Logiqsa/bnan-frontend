@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import { HelmetProvider } from "react-helmet-async";
@@ -8,118 +9,133 @@ import { TimeZoneProvider } from "@/contexts/TimeZoneContext";
 import FloatingWhatsApp from "@/components/FloatingWhatsApp";
 import ScrollToTopButton from "@/components/ScrollToTopButton";
 import Index from "@/pages/Index";
-import AllCurricula from "@/pages/AllCurricula";
-import AccountTypeSelect from "@/pages/AccountTypeSelect";
-import StudentSignup from "@/pages/StudentSignup";
-import PaymentReturnDispatcher from "@/pages/PaymentReturnDispatcher";
-import StudentSubjectRequestReturn from "@/pages/StudentSubjectRequestReturn";
-import StudentSubscriptionRenewalReturn from "@/pages/StudentSubscriptionRenewalReturn";
-import StudentCourseEnrollmentReturn from "@/pages/StudentCourseEnrollmentReturn";
-import ContactPage from "@/pages/ContactPage";
-import Courses from "@/pages/Courses";
-import CourseDetails from "@/pages/CourseDetails";
-import NotFound from "@/pages/NotFound";
 import { PortalAuthProvider } from "@/portal/PortalAuthContext";
-import PortalLogin from "@/portal/PortalLogin";
-import ForgotPassword from "@/portal/ForgotPassword";
-import ParentSchedule from "@/portal/ParentSchedule";
-import ParentChildren from "@/portal/ParentChildren";
-import TeacherSignup from "@/portal/TeacherSignup";
-import TeacherDashboard from "@/portal/TeacherDashboard";
-import TeacherRequests from "@/portal/TeacherRequests";
-import TeacherTeachingProfile from "@/portal/TeacherTeachingProfile";
-import TeacherMessages from "@/portal/TeacherMessages";
-import TeacherPayroll from "@/portal/TeacherPayroll";
-import TeacherPayrollStatementDetail from "@/portal/TeacherPayrollStatementDetail";
 import PortalGuard from "@/portal/PortalGuard";
-import PortalSchedule from "@/portal/PortalSchedule";
-import StudentClassrooms from "@/portal/StudentClassrooms";
-import StudentClassroomDetails from "@/portal/StudentClassroomDetails";
-import StudentAssignments from "@/portal/StudentAssignments";
-import StudentEvaluationHistory from "@/portal/StudentEvaluationHistory";
-import StudentCertificates from "@/portal/StudentCertificates";
-import StudentDashboard from "@/portal/StudentDashboard";
-import StudentNotifications from "@/portal/StudentNotifications";
-import TeacherNotifications from "@/portal/TeacherNotifications";
-import GlobalNotificationDetails from "@/portal/GlobalNotificationDetails";
-import StudentNotificationPreferences from "@/portal/StudentNotificationPreferences";
-import StudentMessages from "@/portal/StudentMessages";
-import StudentSubscriptions from "@/portal/StudentSubscriptions";
-import StudentSubscriptionRenewal from "@/portal/StudentSubscriptionRenewal";
-import StudentSubjects from "@/portal/StudentSubjects";
-import StudentAddSubject from "@/portal/StudentAddSubject";
-import StudentSubjectRequestHistory from "@/portal/StudentSubjectRequestHistory";
-import StudentClassroomChangeRequests from "@/portal/StudentClassroomChangeRequests";
 import AdminGuard from "@/admin/AdminGuard";
-import AdminDashboard from "@/admin/AdminDashboard";
-import ClassroomRecordingsAdmin from "@/admin/ClassroomRecordingsAdmin";
-import ClassroomSessionsAdmin from "@/admin/ClassroomSessionsAdmin";
-import LegalPage from "@/pages/LegalPage";
 import { LanguageProvider } from "@/i18n/LanguageContext";
 import PageViewTracker from "@/components/PageViewTracker";
 import PrivateRouteRobots from "@/components/PrivateRouteRobots";
 import SEO from "@/components/SEO";
 import ScrollToHash from "@/components/ScrollToHash";
-import ClassroomZoomManagement from "@/admin/zoom/ClassroomZoomManagement";
 import ManualZoomGuard from "@/admin/zoom/ManualZoomGuard";
-import ZoomAccountUsageAdmin from "@/admin/zoom/ZoomAccountUsageAdmin";
-import WeeklyZoomAvailabilityAdmin from "@/admin/zoom/WeeklyZoomAvailabilityAdmin";
-import ClassroomManagement from "@/admin/zoom/ClassroomManagement";
-import ClassroomKindManagement from "@/admin/ClassroomKindManagement";
-import AdminClassroomHub from "@/admin/AdminClassroomHub";
-import AdminTeacherAssignment from "@/admin/AdminTeacherAssignment";
-import AccountSettings from "@/portal/AccountSettings";
-import SupervisorSchedule from "@/portal/SupervisorSchedule";
-import SupervisorClassroomDetails from "@/portal/SupervisorClassroomDetails";
-import GlobalNotificationAdmin from "@/admin/GlobalNotificationAdmin";
-import AdminNotificationHistory from "@/admin/AdminNotificationHistory";
-import ClassroomScheduleManagement from "@/admin/zoom/ClassroomScheduleManagement";
-import CoursesAdmin from "@/admin/CoursesAdmin";
-import CourseEditorAdmin from "@/admin/CourseEditorAdmin";
-import CourseDetailAdmin from "@/admin/CourseDetailAdmin";
-import MyCourses from "@/portal/MyCourses";
-import CourseEnrollmentDetail from "@/portal/CourseEnrollmentDetail";
-import CourseGroupsAdmin from "@/admin/CourseGroupsAdmin";
-import TeachersAdmin from "@/admin/TeachersAdmin";
-import CourseClassroomScheduleAdmin from "@/admin/CourseClassroomScheduleAdmin";
-import TeacherCourses from "@/portal/TeacherCourses";
-import TeacherClassrooms from "@/portal/TeacherClassrooms";
-import TeacherClassroomSessions from "@/portal/TeacherClassroomSessions";
-import TeacherAssignmentDetails from "@/portal/TeacherAssignmentDetails";
-import TeacherSessionDetails from "@/portal/TeacherSessionDetails";
-import ClassroomEvaluations from "@/portal/ClassroomEvaluations";
-import TeacherCourseDetail from "@/portal/TeacherCourseDetail";
-import TeacherCourseRecordings from "@/portal/TeacherCourseRecordings";
-import CourseClassroomSchedule from "@/portal/CourseClassroomSchedule";
-import TeacherCourseGroupDetail from "@/portal/TeacherCourseGroupDetail";
-import ClientErrorsAdmin from "@/admin/ClientErrorsAdmin";
-import ContactSettingsAdmin from "@/admin/ContactSettingsAdmin";
-import HomeStatisticsAdmin from "@/admin/HomeStatisticsAdmin";
-import ClassroomChangeRequestsAdmin from "@/admin/ClassroomChangeRequestsAdmin";
-import AdminMessages from "@/admin/AdminMessages";
-import AdminPayroll, { AdminTeacherPayrollStatementPage } from "@/admin/AdminPayroll";
-import AdminPayrollStatementDetailPage from "@/admin/AdminPayrollStatementDetailPage";
-import AdminTeacherAttendance from "@/admin/AdminTeacherAttendance";
-import AdminSubscriptions, { AdminSubscriptionDetail } from "@/admin/AdminSubscriptions";
-import AdminManualSubscriptions from "@/admin/AdminManualSubscriptions";
-import AdminCertificates, { AdminCertificateDetail } from "@/admin/AdminCertificates";
-import AdminPayments, { AdminPaymentDetail } from "@/admin/AdminPayments";
-import { AdminGulfSubjectRequestDetail } from "@/admin/AdminGulfSubjectRequests";
-import AdminSubjectRequestsHub from "@/admin/AdminSubjectRequestsHub";
-import AdminStudents from "@/admin/AdminStudents";
-import AdminStudentDetails from "@/admin/AdminStudentDetails";
-import AdminParents from "@/admin/AdminParents";
-import AdminParentDetails from "@/admin/AdminParentDetails";
-import AdminCatalog from "@/admin/AdminCatalog";
-import AdminGradeEdit from "@/admin/AdminGradeEdit";
-import AdminAssignments, { AdminAssignmentDetails, AdminAssignmentSubmissionDetails } from "@/admin/AdminAssignments";
 import { ContactSettingsProvider } from "@/contexts/ContactSettingsContext";
 import { GlobalRuntimeErrorBoundary } from "@/components/GlobalRuntimeErrorBoundary";
-import AdminAnnouncements from "@/admin/AdminAnnouncements";
-import AdminMissingRecordings from "@/admin/AdminMissingRecordings";
-import SupervisorEvaluations from "@/portal/SupervisorEvaluations";
+import { lazyPage } from "@/lib/lazyPage";
+
+// Everything except the home page loads on demand, so visitors do not download the dashboards.
+const AllCurricula = lazyPage(() => import("@/pages/AllCurricula"));
+const AccountTypeSelect = lazyPage(() => import("@/pages/AccountTypeSelect"));
+const StudentSignup = lazyPage(() => import("@/pages/StudentSignup"));
+const PaymentReturnDispatcher = lazyPage(() => import("@/pages/PaymentReturnDispatcher"));
+const StudentSubjectRequestReturn = lazyPage(() => import("@/pages/StudentSubjectRequestReturn"));
+const StudentSubscriptionRenewalReturn = lazyPage(() => import("@/pages/StudentSubscriptionRenewalReturn"));
+const StudentCourseEnrollmentReturn = lazyPage(() => import("@/pages/StudentCourseEnrollmentReturn"));
+const ContactPage = lazyPage(() => import("@/pages/ContactPage"));
+const Courses = lazyPage(() => import("@/pages/Courses"));
+const CourseDetails = lazyPage(() => import("@/pages/CourseDetails"));
+const NotFound = lazyPage(() => import("@/pages/NotFound"));
+const PortalLogin = lazyPage(() => import("@/portal/PortalLogin"));
+const ForgotPassword = lazyPage(() => import("@/portal/ForgotPassword"));
+const ParentSchedule = lazyPage(() => import("@/portal/ParentSchedule"));
+const ParentChildren = lazyPage(() => import("@/portal/ParentChildren"));
+const TeacherSignup = lazyPage(() => import("@/portal/TeacherSignup"));
+const TeacherDashboard = lazyPage(() => import("@/portal/TeacherDashboard"));
+const TeacherRequests = lazyPage(() => import("@/portal/TeacherRequests"));
+const TeacherTeachingProfile = lazyPage(() => import("@/portal/TeacherTeachingProfile"));
+const TeacherMessages = lazyPage(() => import("@/portal/TeacherMessages"));
+const TeacherPayroll = lazyPage(() => import("@/portal/TeacherPayroll"));
+const TeacherPayrollStatementDetail = lazyPage(() => import("@/portal/TeacherPayrollStatementDetail"));
+const PortalSchedule = lazyPage(() => import("@/portal/PortalSchedule"));
+const StudentClassrooms = lazyPage(() => import("@/portal/StudentClassrooms"));
+const StudentClassroomDetails = lazyPage(() => import("@/portal/StudentClassroomDetails"));
+const StudentAssignments = lazyPage(() => import("@/portal/StudentAssignments"));
+const StudentEvaluationHistory = lazyPage(() => import("@/portal/StudentEvaluationHistory"));
+const StudentCertificates = lazyPage(() => import("@/portal/StudentCertificates"));
+const StudentDashboard = lazyPage(() => import("@/portal/StudentDashboard"));
+const StudentNotifications = lazyPage(() => import("@/portal/StudentNotifications"));
+const TeacherNotifications = lazyPage(() => import("@/portal/TeacherNotifications"));
+const GlobalNotificationDetails = lazyPage(() => import("@/portal/GlobalNotificationDetails"));
+const StudentNotificationPreferences = lazyPage(() => import("@/portal/StudentNotificationPreferences"));
+const StudentMessages = lazyPage(() => import("@/portal/StudentMessages"));
+const StudentSubscriptions = lazyPage(() => import("@/portal/StudentSubscriptions"));
+const StudentSubscriptionRenewal = lazyPage(() => import("@/portal/StudentSubscriptionRenewal"));
+const StudentSubjects = lazyPage(() => import("@/portal/StudentSubjects"));
+const StudentAddSubject = lazyPage(() => import("@/portal/StudentAddSubject"));
+const StudentSubjectRequestHistory = lazyPage(() => import("@/portal/StudentSubjectRequestHistory"));
+const StudentClassroomChangeRequests = lazyPage(() => import("@/portal/StudentClassroomChangeRequests"));
+const AdminDashboard = lazyPage(() => import("@/admin/AdminDashboard"));
+const ClassroomRecordingsAdmin = lazyPage(() => import("@/admin/ClassroomRecordingsAdmin"));
+const ClassroomSessionsAdmin = lazyPage(() => import("@/admin/ClassroomSessionsAdmin"));
+const LegalPage = lazyPage(() => import("@/pages/LegalPage"));
+const ClassroomZoomManagement = lazyPage(() => import("@/admin/zoom/ClassroomZoomManagement"));
+const ZoomAccountUsageAdmin = lazyPage(() => import("@/admin/zoom/ZoomAccountUsageAdmin"));
+const WeeklyZoomAvailabilityAdmin = lazyPage(() => import("@/admin/zoom/WeeklyZoomAvailabilityAdmin"));
+const ClassroomManagement = lazyPage(() => import("@/admin/zoom/ClassroomManagement"));
+const ClassroomKindManagement = lazyPage(() => import("@/admin/ClassroomKindManagement"));
+const AdminClassroomHub = lazyPage(() => import("@/admin/AdminClassroomHub"));
+const AdminTeacherAssignment = lazyPage(() => import("@/admin/AdminTeacherAssignment"));
+const AccountSettings = lazyPage(() => import("@/portal/AccountSettings"));
+const SupervisorSchedule = lazyPage(() => import("@/portal/SupervisorSchedule"));
+const SupervisorClassroomDetails = lazyPage(() => import("@/portal/SupervisorClassroomDetails"));
+const GlobalNotificationAdmin = lazyPage(() => import("@/admin/GlobalNotificationAdmin"));
+const AdminNotificationHistory = lazyPage(() => import("@/admin/AdminNotificationHistory"));
+const ClassroomScheduleManagement = lazyPage(() => import("@/admin/zoom/ClassroomScheduleManagement"));
+const CoursesAdmin = lazyPage(() => import("@/admin/CoursesAdmin"));
+const CourseEditorAdmin = lazyPage(() => import("@/admin/CourseEditorAdmin"));
+const CourseDetailAdmin = lazyPage(() => import("@/admin/CourseDetailAdmin"));
+const MyCourses = lazyPage(() => import("@/portal/MyCourses"));
+const CourseEnrollmentDetail = lazyPage(() => import("@/portal/CourseEnrollmentDetail"));
+const CourseGroupsAdmin = lazyPage(() => import("@/admin/CourseGroupsAdmin"));
+const TeachersAdmin = lazyPage(() => import("@/admin/TeachersAdmin"));
+const CourseClassroomScheduleAdmin = lazyPage(() => import("@/admin/CourseClassroomScheduleAdmin"));
+const TeacherCourses = lazyPage(() => import("@/portal/TeacherCourses"));
+const TeacherClassrooms = lazyPage(() => import("@/portal/TeacherClassrooms"));
+const TeacherClassroomSessions = lazyPage(() => import("@/portal/TeacherClassroomSessions"));
+const TeacherAssignmentDetails = lazyPage(() => import("@/portal/TeacherAssignmentDetails"));
+const TeacherSessionDetails = lazyPage(() => import("@/portal/TeacherSessionDetails"));
+const ClassroomEvaluations = lazyPage(() => import("@/portal/ClassroomEvaluations"));
+const TeacherCourseDetail = lazyPage(() => import("@/portal/TeacherCourseDetail"));
+const TeacherCourseRecordings = lazyPage(() => import("@/portal/TeacherCourseRecordings"));
+const CourseClassroomSchedule = lazyPage(() => import("@/portal/CourseClassroomSchedule"));
+const TeacherCourseGroupDetail = lazyPage(() => import("@/portal/TeacherCourseGroupDetail"));
+const ClientErrorsAdmin = lazyPage(() => import("@/admin/ClientErrorsAdmin"));
+const ContactSettingsAdmin = lazyPage(() => import("@/admin/ContactSettingsAdmin"));
+const HomeStatisticsAdmin = lazyPage(() => import("@/admin/HomeStatisticsAdmin"));
+const ClassroomChangeRequestsAdmin = lazyPage(() => import("@/admin/ClassroomChangeRequestsAdmin"));
+const AdminMessages = lazyPage(() => import("@/admin/AdminMessages"));
+const AdminPayroll = lazyPage(() => import("@/admin/AdminPayroll"));
+const AdminTeacherPayrollStatementPage = lazyPage(() => import("@/admin/AdminPayroll").then((m) => ({ default: m.AdminTeacherPayrollStatementPage })));
+const AdminPayrollStatementDetailPage = lazyPage(() => import("@/admin/AdminPayrollStatementDetailPage"));
+const AdminTeacherAttendance = lazyPage(() => import("@/admin/AdminTeacherAttendance"));
+const AdminSubscriptions = lazyPage(() => import("@/admin/AdminSubscriptions"));
+const AdminSubscriptionDetail = lazyPage(() => import("@/admin/AdminSubscriptions").then((m) => ({ default: m.AdminSubscriptionDetail })));
+const AdminManualSubscriptions = lazyPage(() => import("@/admin/AdminManualSubscriptions"));
+const AdminCertificates = lazyPage(() => import("@/admin/AdminCertificates"));
+const AdminCertificateDetail = lazyPage(() => import("@/admin/AdminCertificates").then((m) => ({ default: m.AdminCertificateDetail })));
+const AdminPayments = lazyPage(() => import("@/admin/AdminPayments"));
+const AdminPaymentDetail = lazyPage(() => import("@/admin/AdminPayments").then((m) => ({ default: m.AdminPaymentDetail })));
+const AdminGulfSubjectRequestDetail = lazyPage(() => import("@/admin/AdminGulfSubjectRequests").then((m) => ({ default: m.AdminGulfSubjectRequestDetail })));
+const AdminSubjectRequestsHub = lazyPage(() => import("@/admin/AdminSubjectRequestsHub"));
+const AdminStudents = lazyPage(() => import("@/admin/AdminStudents"));
+const AdminStudentDetails = lazyPage(() => import("@/admin/AdminStudentDetails"));
+const AdminParents = lazyPage(() => import("@/admin/AdminParents"));
+const AdminParentDetails = lazyPage(() => import("@/admin/AdminParentDetails"));
+const AdminCatalog = lazyPage(() => import("@/admin/AdminCatalog"));
+const AdminGradeEdit = lazyPage(() => import("@/admin/AdminGradeEdit"));
+const AdminAssignments = lazyPage(() => import("@/admin/AdminAssignments"));
+const AdminAssignmentDetails = lazyPage(() => import("@/admin/AdminAssignments").then((m) => ({ default: m.AdminAssignmentDetails })));
+const AdminAssignmentSubmissionDetails = lazyPage(() => import("@/admin/AdminAssignments").then((m) => ({ default: m.AdminAssignmentSubmissionDetails })));
+const AdminAnnouncements = lazyPage(() => import("@/admin/AdminAnnouncements"));
+const AdminMissingRecordings = lazyPage(() => import("@/admin/AdminMissingRecordings"));
+const SupervisorEvaluations = lazyPage(() => import("@/portal/SupervisorEvaluations"));
 
 const queryClient = new QueryClient();
+
+const PageLoader = () => (
+  <div className="grid min-h-screen place-items-center" role="status" aria-label="جاري التحميل">
+    <div className="h-10 w-10 animate-spin rounded-full border-4 border-primary/20 border-t-primary" />
+  </div>
+);
 
 function HomeOrTamaraReturn() {
   const params = new URLSearchParams(window.location.search);
@@ -147,6 +163,7 @@ export default function App() {
                   <ScrollToHash />
                   <FloatingWhatsApp />
                   <ScrollToTopButton />
+                  <Suspense fallback={<PageLoader />}>
                   <Routes>
                     <Route path="/" element={<HomeOrTamaraReturn />} />
                     <Route path="/curricula" element={<AllCurricula />} />
@@ -715,6 +732,7 @@ export default function App() {
                     />
                     <Route path="*" element={<NotFound />} />
                   </Routes>
+                  </Suspense>
                 </PortalAuthProvider></ContactSettingsProvider>
               </BrowserRouter>
               </TooltipProvider>

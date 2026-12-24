@@ -4,7 +4,6 @@ import TestimonialRatingsAdmin from "./TestimonialRatingsAdmin";
 
 const mocks = vi.hoisted(() => ({ list: vi.fn(), approve: vi.fn(), unapprove: vi.fn() }));
 vi.mock("@/api/testimonialApi", () => ({ testimonialApi: { admin: mocks } }));
-vi.mock("./LegacyVisibilityToggle", () => ({ default: () => null }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
 const clientResponse = (data: Array<Record<string, unknown>>, page = 1, hasNextPage = false) => ({ success: true, data, page, limit: 50, total: data.length, hasNextPage });

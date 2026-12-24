@@ -9,6 +9,9 @@ import {
   isFreeCourse,
   refName,
 } from "@/lib/courseUi";
+import SEO from "@/components/SEO";
+import { ApiError } from "@/api/client";
+import { buildCourseSeo } from "@/lib/courseSeo";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import CourseRegistrationDialog from "@/components/CourseRegistrationDialog";
@@ -36,6 +39,7 @@ export default function CourseDetails() {
   const query = useQuery({
     queryKey: ["public-course", slug],
     queryFn: () => coursesApi.getPublic(slug),
+    retry: (count, error) => !(error instanceof ApiError && error.status === 404) && count < 3,
   });
   const course = query.data;
   const free = course ? isFreeCourse(course) : false;
@@ -82,6 +86,11 @@ export default function CourseDetails() {
 
   return (
     <div dir="rtl" className="min-h-screen bg-muted/20">
+      {course ? (
+        <SEO {...buildCourseSeo(course, slug)} />
+      ) : query.error instanceof ApiError && query.error.status === 404 ? (
+        <SEO title="الدورة غير موجودة" description="هذه الدورة لم تعد متاحة." noindex />
+      ) : null}
       <Navbar />
       <main className="container mx-auto max-w-6xl px-4 pb-16 pt-28">
         <Link

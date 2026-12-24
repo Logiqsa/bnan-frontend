@@ -1,5 +1,6 @@
 import { ArrowLeft, House, SearchX } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
+import SEO from "@/components/SEO";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 
@@ -7,6 +8,7 @@ const NotFound = () => {
   const navigate = useNavigate();
   return (
     <div className="grid min-h-screen place-items-center bg-gradient-to-b from-muted/30 to-muted p-4" dir="rtl">
+      <SEO title="الصفحة غير موجودة" description="الرابط غير صحيح أو أن الصفحة نُقلت أو حُذفت." noindex />
       <Card className="w-full max-w-lg overflow-hidden border-primary/10 shadow-xl">
         <CardContent className="p-8 text-center sm:p-12">
           <div className="mx-auto mb-6 grid h-24 w-24 place-items-center rounded-3xl bg-primary/10 text-primary ring-1 ring-primary/20">

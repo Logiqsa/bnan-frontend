@@ -57,6 +57,8 @@ import ClassroomSessionsAdmin from "@/admin/ClassroomSessionsAdmin";
 import LegalPage from "@/pages/LegalPage";
 import { LanguageProvider } from "@/i18n/LanguageContext";
 import PageViewTracker from "@/components/PageViewTracker";
+import PrivateRouteRobots from "@/components/PrivateRouteRobots";
+import SEO from "@/components/SEO";
 import ScrollToHash from "@/components/ScrollToHash";
 import ClassroomZoomManagement from "@/admin/zoom/ClassroomZoomManagement";
 import ManualZoomGuard from "@/admin/zoom/ManualZoomGuard";
@@ -141,6 +143,7 @@ export default function App() {
               <BrowserRouter>
                 <ContactSettingsProvider><PortalAuthProvider>
                   <PageViewTracker />
+                  <PrivateRouteRobots />
                   <ScrollToHash />
                   <FloatingWhatsApp />
                   <ScrollToTopButton />
@@ -154,11 +157,11 @@ export default function App() {
                     <Route path="/register" element={<AccountTypeSelect />} />
                     <Route
                       path="/register/student"
-                      element={<StudentSignup />}
+                      element={<><SEO title="تسجيل طالب جديد" description="سجّل في أكاديمية بنان واختر المنهج والصف والباقة المناسبة لبدء الدراسة أونلاين." path="/register/student" /><StudentSignup /></>}
                     />
                     <Route
                       path="/register/course-student"
-                      element={<StudentSignup courseOnly />}
+                      element={<><SEO title="تسجيل طالب الدورات" description="أنشئ حسابًا للالتحاق بدورات أكاديمية بنان أونلاين من دون اختيار باقة أكاديمية." path="/register/course-student" /><StudentSignup courseOnly /></>}
                     />
                     <Route
                       path="/payment/tamara/success"
@@ -215,7 +218,7 @@ export default function App() {
                     <Route path="/portal/parent/children/:studentId/subscriptions/:subscriptionId/renew" element={<PortalGuard role="parent"><StudentSubscriptionRenewal /></PortalGuard>} />
                     <Route
                       path="/portal/teacher/signup"
-                      element={<TeacherSignup />}
+                      element={<><SEO title="انضم كمعلم" description="قدّم طلبك للتدريس أونلاين مع أكاديمية بنان: مواعيد مرنة وطلاب من مختلف الدول العربية." path="/portal/teacher/signup" /><TeacherSignup /></>}
                     />
                     <Route
                       path="/portal/teacher"

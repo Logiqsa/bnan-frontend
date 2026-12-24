@@ -8,7 +8,6 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
-import { MOCK_TESTIMONIALS } from "@/data/testimonialRatings";
 import SectionTitleAccent from "@/components/SectionTitleAccent";
 
 import t2 from "@/assets/testimonials/testimonial-2.png";
@@ -209,26 +208,17 @@ const RatingForm = () => {
 };
 
 const ApprovedTestimonialsList = () => {
-  const legacyApproved = useMemo(() => MOCK_TESTIMONIALS.filter((item) => item.approved), []);
-  const [approved, setApproved] = useState<Testimonial[]>(legacyApproved);
+  const [approved, setApproved] = useState<Testimonial[]>([]);
   const [sequenceCopies, setSequenceCopies] = useState(1);
   const viewportRef = useRef<HTMLDivElement>(null);
   const measureRef = useRef<HTMLDivElement>(null);
 
+  // Only reviews submitted by visitors and approved in the dashboard are shown.
   useEffect(() => {
-    Promise.all([
-      testimonialApi.listApproved().catch(() => ({ data: [] as Testimonial[] })),
-      contentApi.getLegacyVisibility().catch(() => ({ data: DEFAULT_LEGACY_VISIBILITY })),
-    ])
-      .then(([result, visibilityResult]) => {
-        const legacy = visibilityResult.data?.testimonialRatings !== false ? legacyApproved : [];
-        const legacyKeys = new Set(legacy.map((item) => `${item.full_name.trim()}|${item.message.trim()}`));
-        const remoteTestimonials = Array.isArray(result.data) ? result.data : [];
-        const added = remoteTestimonials.filter((item) => !legacyKeys.has(`${item.full_name.trim()}|${item.message.trim()}`));
-        setApproved([...legacy, ...added]);
-      })
-      .catch(() => setApproved(legacyApproved));
-  }, [legacyApproved]);
+    testimonialApi.listApproved()
+      .then((result) => setApproved(Array.isArray(result.data) ? result.data : []))
+      .catch(() => setApproved([]));
+  }, []);
 
   useLayoutEffect(() => {
     const viewport = viewportRef.current;

@@ -1,7 +1,32 @@
 {
+  "redirects": [
+    {
+      "source": "/auth",
+      "destination": "/portal/login",
+      "permanent": true
+    },
+    {
+      "source": "/signup",
+      "destination": "/register",
+      "permanent": true
+    },
+    {
+      "source": "/all-curricula",
+      "destination": "/curricula",
+      "permanent": true
+    }
+  ],
   "rewrites": [
     {
-      "source": "/(.*)",
+      "source": "/(curricula|contact|privacy-policy|terms-and-conditions)",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/(admin|portal|payment|register|courses|my-courses)",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/(admin|portal|payment|register|courses|my-courses)/(.*)",
       "destination": "/index.html"
     }
   ]

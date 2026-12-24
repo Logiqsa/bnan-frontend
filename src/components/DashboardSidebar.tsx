@@ -50,7 +50,7 @@ import { useIsMobile } from "@/hooks/use-mobile";
 import { usePortalAuth } from "@/portal/PortalAuthContext";
 import { useNotificationsContext } from "@/contexts/notifications-context";
 import { notificationLink } from "@/hooks/useNotifications";
-import logo from "@/assets/logo-bnan-no-tagline.png";
+import logo from "@/assets/logo-bnan-no-tagline.webp";
 import LanguageToggle from "@/components/LanguageToggle";
 import { useLanguage } from "@/i18n/LanguageContext";
 import { useTeacherUpcomingSessions } from "@/hooks/useTeacherUpcomingSessions";

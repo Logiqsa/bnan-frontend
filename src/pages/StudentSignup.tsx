@@ -46,9 +46,9 @@ import { egyptianGradeLanguage } from "@/lib/egyptianGradeLanguage";
 import { courseRegistrationIntentStore } from "@/lib/courseRegistrationIntent";
 import { formatArabicMoney } from "@/lib/currencyDisplay";
 import { usePortalAuth } from "@/portal/PortalAuthContext";
-import visaImg from "@/assets/payment/visa.png";
-import mastercardImg from "@/assets/payment/mastercard.png";
-import madaImg from "@/assets/payment/mada.png";
+import visaImg from "@/assets/payment/visa.webp";
+import mastercardImg from "@/assets/payment/mastercard.webp";
+import madaImg from "@/assets/payment/mada.webp";
 import tamaraImg from "@/assets/payment/tamara.png";
 
 const academicSteps = [

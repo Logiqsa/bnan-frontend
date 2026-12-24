@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { useLocation, useNavigate } from "react-router-dom";
 import { usePortalAuth } from "@/portal/PortalAuthContext";
-import logoImg from "@/assets/logo-bnan-no-tagline.png";
+import logoImg from "@/assets/logo-bnan-no-tagline.webp";
 import { useLanguage } from "@/i18n/LanguageContext";
 import { scrollToSection } from "@/lib/hash-scroll";
 

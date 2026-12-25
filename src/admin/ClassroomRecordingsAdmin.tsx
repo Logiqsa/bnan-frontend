@@ -58,6 +58,8 @@ export default function ClassroomRecordingsAdmin() {
   const [title, setTitle] = useState("");
   const [startAt, setStartAt] = useState("");
   const [durationMinutes, setDurationMinutes] = useState("60");
+  const [durationMode, setDurationMode] = useState<"video" | "manual">("video");
+  const [videoDuration, setVideoDuration] = useState<{ status: "idle" | "reading" | "ready" | "failed"; minutes?: number }>({ status: "idle" });
   const [notes, setNotes] = useState("");
   const [file, setFile] = useState<File | null>(null);
   const [loadingClassrooms, setLoadingClassrooms] = useState(false);
@@ -115,6 +117,43 @@ export default function ClassroomRecordingsAdmin() {
     return () => window.removeEventListener("beforeunload", preventExit);
   }, [uploading]);
 
+  useEffect(() => {
+    if (!file) {
+      setVideoDuration({ status: "idle" });
+      return;
+    }
+    // Read the length from the file's metadata in the browser; formats the
+    // browser cannot decode (often MKV/AVI) fall back to manual entry.
+    let cancelled = false;
+    const url = URL.createObjectURL(file);
+    const video = document.createElement("video");
+    const finish = (next: { status: "ready" | "failed"; minutes?: number }) => {
+      if (cancelled) return;
+      cancelled = true;
+      setVideoDuration(next);
+      video.removeAttribute("src");
+      URL.revokeObjectURL(url);
+    };
+    setVideoDuration({ status: "reading" });
+    video.preload = "metadata";
+    video.onloadedmetadata = () => {
+      const seconds = video.duration;
+      if (Number.isFinite(seconds) && seconds > 0) finish({ status: "ready", minutes: Math.max(1, Math.round(seconds / 60)) });
+      else finish({ status: "failed" });
+    };
+    video.onerror = () => finish({ status: "failed" });
+    const timeout = window.setTimeout(() => finish({ status: "failed" }), 15000);
+    video.src = url;
+    return () => {
+      window.clearTimeout(timeout);
+      if (!cancelled) {
+        cancelled = true;
+        video.removeAttribute("src");
+        URL.revokeObjectURL(url);
+      }
+    };
+  }, [file]);
+
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     if (!file) return toast.error(pick("اختر ملف التسجيل", "Select a recording file"));
@@ -122,8 +161,13 @@ export default function ClassroomRecordingsAdmin() {
     if (!classroomId) return toast.error(pick("اختر الفصل", "Select a class"));
     if (!classroomSubjectId) return toast.error(pick("اختر المادة", "Select a subject"));
     if (!startAt || Number.isNaN(new Date(startAt).getTime())) return toast.error(pick("اختر تاريخ ووقت الحصة", "Select the lesson date and time"));
-    const duration = Number(durationMinutes);
-    if (!Number.isInteger(duration) || duration < 1 || duration > 600) return toast.error(pick("أدخل مدة الحصة بالدقائق (من 1 إلى 600)", "Enter the lesson duration in minutes (1 to 600)"));
+    if (durationMode === "video" && videoDuration.status !== "ready") {
+      return toast.error(videoDuration.status === "reading"
+        ? pick("انتظر حتى تُقرأ مدة الفيديو", "Wait until the video length is read")
+        : pick("تعذر حساب المدة من الفيديو، اختر \"يدوي\" وأدخل المدة", "The video length is unavailable; choose \"Manual\" and enter the duration"));
+    }
+    const duration = durationMode === "video" ? Number(videoDuration.minutes) : Number(durationMinutes);
+    if (!Number.isInteger(duration) || duration < 1 || duration > 600) return toast.error(pick("مدة الحصة يجب أن تكون من 1 إلى 600 دقيقة", "The lesson duration must be 1 to 600 minutes"));
     if (file.size > MAX_FILE_SIZE) return toast.error(pick("حجم التسجيل يجب ألا يتجاوز 500MB", "The recording must not exceed 500MB"));
     const extension = file.name.split(".").pop()?.toLowerCase();
     if (!extension || !ACCEPTED_EXTENSIONS.includes(extension)) return toast.error(pick("نوع الفيديو غير مدعوم", "Unsupported video format"));
@@ -148,16 +192,23 @@ export default function ClassroomRecordingsAdmin() {
           `احتُسبت الحصة للمعلم، وخُصمت من ${usage.chargedStudents} طالب.`,
           `The lesson was counted for the teacher and deducted from ${usage.chargedStudents} student(s).`,
         ));
-        if (usage.insufficientBalanceStudents > 0) {
+        if (usage.partiallyChargedStudents > 0) {
           toast.warning(pick(
-            `لم تُخصم من ${usage.insufficientBalanceStudents} طالب لأن رصيد ساعاتهم لا يكفي.`,
-            `Not deducted from ${usage.insufficientBalanceStudents} student(s) because their hours balance is too low.`,
+            `${usage.partiallyChargedStudents} طالب رصيدهم كان أقل من مدة الحصة، فخُصم منهم المتبقي وأصبح رصيدهم صفرًا.`,
+            `${usage.partiallyChargedStudents} student(s) had less than the lesson duration; their remaining balance was deducted and is now zero.`,
+          ));
+        }
+        if (usage.emptyBalanceStudents > 0) {
+          toast.warning(pick(
+            `${usage.emptyBalanceStudents} طالب رصيدهم صفر، فلم يُخصم منهم شيء.`,
+            `${usage.emptyBalanceStudents} student(s) had no hours left, so nothing was deducted.`,
           ));
         }
       }
       setTitle("");
       setStartAt("");
       setDurationMinutes("60");
+      setVideoDuration({ status: "idle" });
       setNotes("");
       setFile(null);
       if (fileInput.current) fileInput.current.value = "";
@@ -232,16 +283,26 @@ export default function ClassroomRecordingsAdmin() {
               </div>
               <div className="space-y-2"><Label htmlFor="session-title">{pick("اسم الحصة", "Lesson name")}</Label><Input id="session-title" value={title} onChange={(event) => setTitle(event.target.value)} /></div>
               <div className="space-y-2"><Label htmlFor="start-at">{pick("تاريخ ووقت الحصة", "Lesson date and time")}</Label><Input id="start-at" type="datetime-local" value={startAt} onChange={(event) => setStartAt(event.target.value)} /></div>
-              <div className="space-y-2">
-                <Label htmlFor="duration-minutes">{pick("مدة الحصة (بالدقائق)", "Lesson duration (minutes)")}</Label>
-                <Input id="duration-minutes" type="number" inputMode="numeric" min={1} max={600} step={1} value={durationMinutes} onChange={(event) => setDurationMinutes(event.target.value)} />
-                <p className="text-xs text-muted-foreground">{pick(
-                  "تُضاف الحصة لمعلم المادة: في المنهج المصري تُحسب حصة، وفي الخليجي تُحسب بالمدة. وتُخصم المدة من باقة ساعات الطلاب المشتركين في المادة.",
-                  "The lesson is added to the subject's teacher: Egyptian curricula count it as one lesson, Gulf curricula count its duration. The duration is deducted from the hours package of the subject's students.",
-                )}</p>
-              </div>
               <div className="space-y-2"><Label htmlFor="notes">{pick("ملاحظات (اختياري)", "Notes (optional)")}</Label><Textarea id="notes" value={notes} onChange={(event) => setNotes(event.target.value)} /></div>
               <div className="space-y-2"><Label htmlFor="recording">{pick("ملف الفيديو", "Video file")}</Label><Input ref={fileInput} id="recording" type="file" accept=".mp4,.webm,.mov,.mkv,.avi" onChange={(event) => setFile(event.target.files?.[0] || null)} /></div>
+              <div className="space-y-2">
+                <Label>{pick("مدة الحصة", "Lesson duration")}</Label>
+                <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label={pick("طريقة حساب المدة", "Duration method")}>
+                  {(["video", "manual"] as const).map((mode) => <Button key={mode} type="button" role="radio" aria-checked={durationMode === mode} variant={durationMode === mode ? "default" : "outline"} onClick={() => setDurationMode(mode)}>
+                    {mode === "video" ? pick("من مدة الفيديو", "From video length") : pick("يدوي", "Manual")}
+                  </Button>)}
+                </div>
+                {durationMode === "video" ? <p className={cn("text-sm", videoDuration.status === "failed" ? "text-destructive" : "text-muted-foreground")} aria-live="polite">
+                  {videoDuration.status === "idle" && pick("اختر ملف الفيديو لحساب المدة تلقائيًا.", "Select the video file to calculate the duration automatically.")}
+                  {videoDuration.status === "reading" && pick("جاري قراءة مدة الفيديو...", "Reading the video length...")}
+                  {videoDuration.status === "ready" && pick(`مدة الفيديو: ${videoDuration.minutes} دقيقة`, `Video length: ${videoDuration.minutes} minutes`)}
+                  {videoDuration.status === "failed" && pick("تعذر قراءة مدة هذا الفيديو في المتصفح. اختر \"يدوي\" وأدخل المدة.", "This browser cannot read the video length. Choose \"Manual\" and enter the duration.")}
+                </p> : <Input id="duration-minutes" aria-label={pick("مدة الحصة بالدقائق", "Lesson duration in minutes")} type="number" inputMode="numeric" min={1} max={600} step={1} value={durationMinutes} onChange={(event) => setDurationMinutes(event.target.value)} placeholder={pick("بالدقائق", "Minutes")} />}
+                <p className="text-xs text-muted-foreground">{pick(
+                  "تُضاف الحصة لمعلم المادة: في المنهج المصري تُحسب حصة، وفي الخليجي تُحسب بالمدة. وتُخصم المدة من باقة ساعات الطلاب المشتركين في المادة، ومن رصيده أقل يُخصم منه المتبقي.",
+                  "The lesson is added to the subject's teacher: Egyptian curricula count it as one lesson, Gulf curricula count its duration. The duration is deducted from the hours package of the subject's students; a lower balance is charged what is left.",
+                )}</p>
+              </div>
             </fieldset>
             {uploading && <div className="space-y-2" aria-live="polite"><div className="flex justify-between text-sm"><span>{pick("جاري رفع التسجيل...", "Uploading recording...")}</span><span>{progress}%</span></div><Progress value={progress} /></div>}
             <Button type="submit" disabled={uploading} className="w-full gap-2"><Upload className="h-4 w-4" />{uploading ? pick("جاري الرفع...", "Uploading...") : pick("رفع التسجيل", "Upload recording")}</Button>

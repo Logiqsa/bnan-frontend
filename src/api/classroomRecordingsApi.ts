@@ -229,7 +229,8 @@ interface UploadResult {
       durationMinutes: number;
       chargedStudents: number;
       notChargedStudents: number;
-      insufficientBalanceStudents: number;
+      partiallyChargedStudents: number;
+      emptyBalanceStudents: number;
     };
   };
 }

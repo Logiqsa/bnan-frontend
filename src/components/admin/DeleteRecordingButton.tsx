@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Loader2, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { classroomRecordingsApi } from "@/api/classroomRecordingsApi";
+import type { ApiError } from "@/api/client";
 import { Button } from "@/components/ui/button";
 import {
   AlertDialog,
@@ -38,8 +39,11 @@ export default function DeleteRecordingButton({
       setOpen(false);
       await onDeleted();
       toast.success(pick("تم حذف التسجيل نهائيًا.", "Recording permanently deleted."));
-    } catch {
-      toast.error(pick("تعذر حذف التسجيل.", "Unable to delete the recording."));
+    } catch (error) {
+      const apiError = error as ApiError;
+      toast.error(apiError?.code === "RECORDING_LESSON_IN_PAYROLL"
+        ? pick("لا يمكن حذف هذا التسجيل لأن حصته مدرجة في كشف راتب المعلم. ألغِ الكشف أو عدّله أولًا.", "This recording's lesson is included in a teacher payroll. Cancel or edit the payroll first.")
+        : apiError?.message || pick("تعذر حذف التسجيل.", "Unable to delete the recording."));
     } finally {
       setDeleting(false);
     }
@@ -64,8 +68,8 @@ export default function DeleteRecordingButton({
             <AlertDialogTitle>{pick("هل أنت متأكد من حذف التسجيل نهائيًا؟", "Permanently delete this recording?")}</AlertDialogTitle>
             <AlertDialogDescription>
               {pick(
-                `سيتم حذف تسجيل ${sessionName || "الحصة"} من الفصل والشات والتخزين، ولا يمكن التراجع عن هذا الإجراء.`,
-                `The ${sessionName || "lesson"} recording will be removed from the classroom, chat, and storage. This cannot be undone.`,
+                `سيتم حذف تسجيل ${sessionName || "الحصة"} من الفصل والشات والتخزين. وإذا كانت الحصة مرفوعة كتسجيل، ستُحذف من حصص المعلم وتُعاد ساعاتها لاشتراكات الطلاب. لا يمكن التراجع عن هذا الإجراء.`,
+                `The ${sessionName || "lesson"} recording will be removed from the classroom, chat, and storage. If the lesson was uploaded as a recording, it is also removed from the teacher's lessons and its hours are returned to students' subscriptions. This cannot be undone.`,
               )}
             </AlertDialogDescription>
           </AlertDialogHeader>

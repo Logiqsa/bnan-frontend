@@ -34,6 +34,7 @@ const errorMessage = (error: unknown, pick: (arabic: string, english: string) =>
     CLASSROOM_SUBJECT_REQUIRED: pick("اختر المادة", "Select a subject"),
     TITLE_REQUIRED: pick("اكتب اسم الحصة", "Enter the lesson name"),
     START_AT_REQUIRED: pick("اختر تاريخ ووقت الحصة", "Select the lesson date and time"),
+    RECORDING_DURATION_REQUIRED: pick("أدخل مدة الحصة بالدقائق (من 1 إلى 600)", "Enter the lesson duration in minutes (1 to 600)"),
     INVALID_UPLOAD_FILE_TYPE: pick("نوع الفيديو غير مدعوم", "Unsupported video format"),
     SESSION_NOT_FOUND_IN_CLASSROOM: pick("المادة أو البيانات لا تتبع الفصل المختار", "The subject or data does not belong to the selected class"),
   };
@@ -56,6 +57,7 @@ export default function ClassroomRecordingsAdmin() {
   const [gradeId, setGradeId] = useState("all");
   const [title, setTitle] = useState("");
   const [startAt, setStartAt] = useState("");
+  const [durationMinutes, setDurationMinutes] = useState("60");
   const [notes, setNotes] = useState("");
   const [file, setFile] = useState<File | null>(null);
   const [loadingClassrooms, setLoadingClassrooms] = useState(false);
@@ -120,6 +122,8 @@ export default function ClassroomRecordingsAdmin() {
     if (!classroomId) return toast.error(pick("اختر الفصل", "Select a class"));
     if (!classroomSubjectId) return toast.error(pick("اختر المادة", "Select a subject"));
     if (!startAt || Number.isNaN(new Date(startAt).getTime())) return toast.error(pick("اختر تاريخ ووقت الحصة", "Select the lesson date and time"));
+    const duration = Number(durationMinutes);
+    if (!Number.isInteger(duration) || duration < 1 || duration > 600) return toast.error(pick("أدخل مدة الحصة بالدقائق (من 1 إلى 600)", "Enter the lesson duration in minutes (1 to 600)"));
     if (file.size > MAX_FILE_SIZE) return toast.error(pick("حجم التسجيل يجب ألا يتجاوز 500MB", "The recording must not exceed 500MB"));
     const extension = file.name.split(".").pop()?.toLowerCase();
     if (!extension || !ACCEPTED_EXTENSIONS.includes(extension)) return toast.error(pick("نوع الفيديو غير مدعوم", "Unsupported video format"));
@@ -129,6 +133,7 @@ export default function ClassroomRecordingsAdmin() {
     body.append("title", title.trim());
     body.append("classroomSubjectId", classroomSubjectId);
     body.append("startAt", new Date(startAt).toISOString());
+    body.append("durationMinutes", String(duration));
     if (notes.trim()) body.append("notes", notes.trim());
 
     setUploading(true);
@@ -137,8 +142,22 @@ export default function ClassroomRecordingsAdmin() {
       const response = await classroomRecordingsApi.upload(classroomId, body, setProgress);
       setProgress(100);
       toast.success(pick("تم رفع الحصة بنجاح", "Lesson uploaded successfully"));
+      const usage = response.data.lessonUsage;
+      if (usage) {
+        toast.info(pick(
+          `احتُسبت الحصة للمعلم، وخُصمت من ${usage.chargedStudents} طالب.`,
+          `The lesson was counted for the teacher and deducted from ${usage.chargedStudents} student(s).`,
+        ));
+        if (usage.insufficientBalanceStudents > 0) {
+          toast.warning(pick(
+            `لم تُخصم من ${usage.insufficientBalanceStudents} طالب لأن رصيد ساعاتهم لا يكفي.`,
+            `Not deducted from ${usage.insufficientBalanceStudents} student(s) because their hours balance is too low.`,
+          ));
+        }
+      }
       setTitle("");
       setStartAt("");
+      setDurationMinutes("60");
       setNotes("");
       setFile(null);
       if (fileInput.current) fileInput.current.value = "";
@@ -213,6 +232,14 @@ export default function ClassroomRecordingsAdmin() {
               </div>
               <div className="space-y-2"><Label htmlFor="session-title">{pick("اسم الحصة", "Lesson name")}</Label><Input id="session-title" value={title} onChange={(event) => setTitle(event.target.value)} /></div>
               <div className="space-y-2"><Label htmlFor="start-at">{pick("تاريخ ووقت الحصة", "Lesson date and time")}</Label><Input id="start-at" type="datetime-local" value={startAt} onChange={(event) => setStartAt(event.target.value)} /></div>
+              <div className="space-y-2">
+                <Label htmlFor="duration-minutes">{pick("مدة الحصة (بالدقائق)", "Lesson duration (minutes)")}</Label>
+                <Input id="duration-minutes" type="number" inputMode="numeric" min={1} max={600} step={1} value={durationMinutes} onChange={(event) => setDurationMinutes(event.target.value)} />
+                <p className="text-xs text-muted-foreground">{pick(
+                  "تُضاف الحصة لمعلم المادة: في المنهج المصري تُحسب حصة، وفي الخليجي تُحسب بالمدة. وتُخصم المدة من باقة ساعات الطلاب المشتركين في المادة.",
+                  "The lesson is added to the subject's teacher: Egyptian curricula count it as one lesson, Gulf curricula count its duration. The duration is deducted from the hours package of the subject's students.",
+                )}</p>
+              </div>
               <div className="space-y-2"><Label htmlFor="notes">{pick("ملاحظات (اختياري)", "Notes (optional)")}</Label><Textarea id="notes" value={notes} onChange={(event) => setNotes(event.target.value)} /></div>
               <div className="space-y-2"><Label htmlFor="recording">{pick("ملف الفيديو", "Video file")}</Label><Input ref={fileInput} id="recording" type="file" accept=".mp4,.webm,.mov,.mkv,.avi" onChange={(event) => setFile(event.target.files?.[0] || null)} /></div>
             </fieldset>

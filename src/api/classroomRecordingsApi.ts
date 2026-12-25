@@ -224,6 +224,13 @@ interface UploadResult {
       startAt: string;
     };
     recordingLink: string;
+    /** How the uploaded lesson was charged to the classroom's students. */
+    lessonUsage?: {
+      durationMinutes: number;
+      chargedStudents: number;
+      notChargedStudents: number;
+      insufficientBalanceStudents: number;
+    };
   };
 }
 

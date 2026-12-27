@@ -18,7 +18,7 @@ import {
   type SubjectOption,
   type PackageOption,
 } from "@/api/catalogApi";
-import { paymentApi } from "@/api/paymentApi";
+import { paymentApi, type RegistrationPricePreview } from "@/api/paymentApi";
 import type { GulfPaymentProvider } from "@/api/types";
 import { ApiError, tokenStore } from "@/api/client";
 import { gulfPaymentDraftStore } from "@/lib/tamaraDraft";
@@ -45,6 +45,12 @@ import { cn } from "@/lib/utils";
 import { egyptianGradeLanguage } from "@/lib/egyptianGradeLanguage";
 import { courseRegistrationIntentStore } from "@/lib/courseRegistrationIntent";
 import { formatArabicMoney } from "@/lib/currencyDisplay";
+import {
+  REGISTRATION_PHONE_COUNTRIES,
+  normalizeRegistrationPhone,
+  registrationPhoneCountryOf,
+  type RegistrationPhoneCountry,
+} from "@/lib/registrationPhone";
 import { usePortalAuth } from "@/portal/PortalAuthContext";
 import visaImg from "@/assets/payment/visa.webp";
 import mastercardImg from "@/assets/payment/mastercard.webp";
@@ -72,7 +78,7 @@ const ERROR_MESSAGES: Record<string, string> = {
   PAYMOB_NOT_CONFIGURED: "الدفع بالبطاقة غير متاح مؤقتًا. يمكنك اختيار Tamara.",
   PAYMOB_CHECKOUT_FAILED: "تعذر فتح صفحة الدفع بالبطاقة. حاول مرة أخرى.",
   INVALID_PAYMENT_PHONE:
-    "رقم هاتف ولي الأمر غير صالح للدفع. أدخل رقمًا سعوديًا صحيحًا.",
+    "رقم هاتف ولي الأمر غير صالح للدفع. تأكد من اختيار الدولة الصحيحة ومن صحة الرقم.",
   IDEMPOTENCY_KEY_REQUIRED:
     "تعذر بدء محاولة الدفع. أعد تحميل الصفحة وحاول مجددًا.",
   IDEMPOTENCY_KEY_REUSED:
@@ -106,26 +112,13 @@ const friendlyError = (error: unknown) => {
 const GULF_CURRENCIES = new Set(["SAR", "AED", "KWD"]);
 const isValidEmail = (value: string) => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(value.trim());
 
-export const normalizeRegistrationPhone = (value: string): string | null => {
-  let digits = value.replace(/[^\d]/g, "");
-  if (digits.startsWith("00")) digits = digits.slice(2);
-
-  // Saudi mobile numbers: 05xxxxxxxx / 5xxxxxxxx / 9665xxxxxxxx
-  if (digits.startsWith("05")) digits = `966${digits.slice(1)}`;
-  if (digits.startsWith("5")) digits = `966${digits}`;
-  if (/^9665\d{8}$/.test(digits)) return digits;
-
-  // Egyptian mobile numbers: 01xxxxxxxxx / 1xxxxxxxxx / 20xxxxxxxxxx
-  if (digits.startsWith("01")) digits = `20${digits.slice(1)}`;
-  if (/^1(?:0|1|2|5)\d{8}$/.test(digits)) digits = `20${digits}`;
-  return /^201(?:0|1|2|5)\d{8}$/.test(digits) ? digits : null;
-};
 
 interface SignupDraft {
   step: number;
   parentFullName: string;
   parentEmail: string;
   parentPhone: string;
+  parentPhoneCountry: RegistrationPhoneCountry;
   studentFullName: string;
   studentEmail: string;
   courseStudentType: "course_academic" | "course_general";
@@ -147,6 +140,7 @@ export const safeSignupDraft = (draft: Partial<SignupDraft>): Partial<SignupDraf
   parentFullName: draft.parentFullName,
   parentEmail: draft.parentEmail,
   parentPhone: draft.parentPhone,
+  parentPhoneCountry: draft.parentPhoneCountry,
   studentFullName: draft.studentFullName,
   studentEmail: draft.studentEmail,
   courseStudentType: draft.courseStudentType,
@@ -216,6 +210,12 @@ export default function StudentSignup({
   );
   const [parentEmail, setParentEmail] = useState(savedDraft.parentEmail ?? "");
   const [parentPhone, setParentPhone] = useState(savedDraft.parentPhone ?? "");
+  const [parentPhoneCountry, setParentPhoneCountry] = useState<RegistrationPhoneCountry>(
+    () => savedDraft.parentPhoneCountry
+      || registrationPhoneCountryOf(savedDraft.parentPhone ?? "")
+      || "SA",
+  );
+  const selectedPhoneCountry = REGISTRATION_PHONE_COUNTRIES.find((item) => item.code === parentPhoneCountry);
   const [parentPassword, setParentPassword] = useState("");
   const [parentBusy, setParentBusy] = useState(false);
   const [parentCreds, setParentCreds] = useState<{
@@ -242,12 +242,20 @@ export default function StudentSignup({
   // Step 2: curriculum / grade / package / subjects
   const [curriculums, setCurriculums] = useState<CurriculumOption[]>([]);
   const [curriculumsLoading, setCurriculumsLoading] = useState(true);
+  // A package chosen with "اشترك الآن" arrives in the URL and must win over
+  // an older unfinished draft of this form.
+  const requestedCurriculumId = searchParams.get("curriculum") || "";
+  const requestedPackageId = searchParams.get("package") || "";
+  const draftMatchesRequest =
+    !requestedCurriculumId || requestedCurriculumId === savedDraft.curriculumId;
   const [curriculumId, setCurriculumId] = useState(
-    () => savedDraft.curriculumId || searchParams.get("curriculum") || "",
+    () => requestedCurriculumId || savedDraft.curriculumId || "",
   );
   const [grades, setGrades] = useState<GradeOption[]>([]);
   const [gradesLoading, setGradesLoading] = useState(false);
-  const [gradeId, setGradeId] = useState(savedDraft.gradeId ?? "");
+  const [gradeId, setGradeId] = useState(
+    draftMatchesRequest ? (savedDraft.gradeId ?? "") : "",
+  );
   const [openGradeGroups, setOpenGradeGroups] = useState<
     Record<string, boolean>
   >({});
@@ -257,7 +265,7 @@ export default function StudentSignup({
   const [subjects, setSubjects] = useState<SubjectOption[]>([]);
   const [subjectsLoading, setSubjectsLoading] = useState(false);
   const [subjectIds, setSubjectIds] = useState<string[]>(
-    savedDraft.subjectIds ?? [],
+    draftMatchesRequest ? (savedDraft.subjectIds ?? []) : [],
   );
   const [subjectNotes, setSubjectNotes] = useState<Record<string, string>>({});
 
@@ -265,7 +273,7 @@ export default function StudentSignup({
   const [packages, setPackages] = useState<PackageOption[]>([]);
   const [packagesLoading, setPackagesLoading] = useState(false);
   const [packageId, setPackageId] = useState(
-    () => savedDraft.packageId || searchParams.get("package") || "",
+    () => requestedPackageId || (draftMatchesRequest ? savedDraft.packageId : "") || "",
   );
   const [discountCode, setDiscountCode] = useState(
     savedDraft.discountCode ?? "",
@@ -387,6 +395,7 @@ export default function StudentSignup({
       parentFullName,
       parentEmail,
       parentPhone,
+      parentPhoneCountry,
       studentFullName,
       studentEmail,
       courseStudentType,
@@ -413,6 +422,7 @@ export default function StudentSignup({
     parentFullName,
     parentEmail,
     parentPhone,
+    parentPhoneCountry,
     studentFullName,
     studentEmail,
     courseStudentType,
@@ -436,6 +446,9 @@ export default function StudentSignup({
       setPackageId("");
       return;
     }
+    // The allowed currencies depend on the curriculum's mode. Filtering before
+    // the curriculums load would drop (and deselect) a preselected Gulf package.
+    if (!mode) return;
     setPackagesLoading(true);
     catalogApi
       .packages(curriculumId)
@@ -490,7 +503,7 @@ export default function StudentSignup({
       ) : (
         parentFullName.trim().length >= 3 &&
         isValidEmail(parentEmail) &&
-        !!normalizeRegistrationPhone(parentPhone) &&
+        !!normalizeRegistrationPhone(parentPhone, parentPhoneCountry) &&
         !!parentPassword
       );
     if (step === 1 && !courseOnly)
@@ -503,7 +516,8 @@ export default function StudentSignup({
       if (courseOnly) return courseStudentType === "course_general" || (!!curriculumId && !!gradeId);
       if (!curriculumId || !gradeId || !packageId || subjects.length === 0)
         return false;
-      if (mode === "gulf") return isSharedSubjectPackage ? subjectIds.length >= 2 : subjectIds.length >= 1;
+      // Gulf packages are bought per subject: one subject is always enough.
+      if (mode === "gulf") return isSharedSubjectPackage ? subjectIds.length >= 1 : subjectIds.length === 1;
       if (isSingleSubjectPackage) return subjectIds.length === 1;
       if (isSharedSubjectPackage) return subjectIds.length >= 2;
       if (isAllSubjectsPackage) return subjectIds.length === subjects.length;
@@ -521,6 +535,7 @@ export default function StudentSignup({
     parentFullName,
     parentEmail,
     parentPhone,
+    parentPhoneCountry,
     parentPassword,
     studentFullName,
     studentEmail,
@@ -545,9 +560,9 @@ export default function StudentSignup({
 
   const submitParentStep = async () => {
     setError("");
-    const registrationPhone = normalizeRegistrationPhone(parentPhone);
+    const registrationPhone = normalizeRegistrationPhone(parentPhone, parentPhoneCountry);
     if (!registrationPhone) {
-      setError("أدخل رقم موبايل مصري أو سعودي صحيحًا.");
+      setError(`أدخل رقم موبايل صحيحًا من ${selectedPhoneCountry?.label || "الدولة المختارة"}، مثل ${selectedPhoneCountry?.example || ""}.`);
       return;
     }
     setParentBusy(true);
@@ -610,8 +625,8 @@ export default function StudentSignup({
             ? "أدخل بريد الطالب بصيغة صحيحة مثل name@example.com."
             : !courseOnly && step === 0 &&
           parentPhone.trim() &&
-          !normalizeRegistrationPhone(parentPhone)
-              ? "أدخل رقم موبايل مصري أو سعودي صحيحًا."
+          !normalizeRegistrationPhone(parentPhone, parentPhoneCountry)
+              ? `أدخل رقم موبايل صحيحًا من ${selectedPhoneCountry?.label || "الدولة المختارة"}، مثل ${selectedPhoneCountry?.example || ""}.`
               : "أكمل الحقول المطلوبة قبل المتابعة.",
       );
       return;
@@ -632,6 +647,65 @@ export default function StudentSignup({
     }
     setStep((current) => current + 1);
   };
+
+  const buildStudentPayload = () => ({
+    fullName: studentFullName.trim(),
+    email: studentEmail.trim(),
+    password: studentPassword,
+    grade: gradeId,
+    subjects:
+      mode !== "gulf" && isAllSubjectsPackage
+        ? subjects.map((subject) => subject.id)
+        : subjectIds,
+    ...(Object.keys(subjectNotes).length ? { subjectNotes } : {}),
+  });
+  const gulfPurchaseItems = () =>
+    selectedAccessScope === "single_subject"
+      ? { items: subjectIds.map((subjectId) => ({ subjectId, packageId })) }
+      : {};
+
+  // Amount before the gateway: the server preview is authoritative (it applies
+  // the discount code exactly as checkout will); the package price is the
+  // fallback while it loads or when it cannot be previewed.
+  const [appliedDiscountCode, setAppliedDiscountCode] = useState(
+    () => (savedDraft.discountCode ?? "").trim(),
+  );
+  const [pricePreview, setPricePreview] = useState<{
+    status: "idle" | "loading" | "ready" | "error";
+    data?: RegistrationPricePreview;
+    message?: string;
+  }>({ status: "idle" });
+  const estimatedAmount = selectedPackage
+    ? selectedPackage.price * (mode === "gulf" && selectedAccessScope === "single_subject" ? Math.max(subjectIds.length, 1) : 1)
+    : null;
+  const pricePreviewKey = JSON.stringify([step, mode, packageId, subjectIds, gradeId, appliedDiscountCode, parentCreds?.email]);
+  useEffect(() => {
+    if (step !== 3 || courseOnly || mode !== "gulf" || !parentCreds || !packageId) {
+      setPricePreview({ status: "idle" });
+      return;
+    }
+    let cancelled = false;
+    setPricePreview({ status: "loading" });
+    paymentApi
+      .previewRegistrationPrice({
+        parent: parentCreds,
+        student: buildStudentPayload(),
+        curriculum: curriculumId,
+        packageId,
+        ...gulfPurchaseItems(),
+        discountCode: appliedDiscountCode || undefined,
+      })
+      .then((response) => {
+        if (!cancelled) setPricePreview({ status: "ready", data: response.data });
+      })
+      .catch((value) => {
+        if (!cancelled) setPricePreview({ status: "error", message: friendlyError(value) });
+      });
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- keyed on the purchase inputs
+  }, [pricePreviewKey]);
 
   const submit = async () => {
     if (!courseOnly && (!parentCreds || !mode)) return;
@@ -654,17 +728,7 @@ export default function StudentSignup({
         setVerification({ email: studentEmail.trim(), kind: "student" });
         return;
       }
-      const studentPayload = {
-        fullName: studentFullName.trim(),
-        email: studentEmail.trim(),
-        password: studentPassword,
-        grade: gradeId,
-        subjects:
-          mode !== "gulf" && isAllSubjectsPackage
-            ? subjects.map((subject) => subject.id)
-            : subjectIds,
-        ...(Object.keys(subjectNotes).length ? { subjectNotes } : {}),
-      };
+      const studentPayload = buildStudentPayload();
       if (mode === "egyptian") {
         await authApi.registerStudent({
           parent: parentCreds,
@@ -686,9 +750,7 @@ export default function StudentSignup({
             student: studentPayload,
             curriculum: curriculumId,
             packageId,
-            ...(selectedAccessScope === "single_subject"
-              ? { items: subjectIds.map((subjectId) => ({ subjectId, packageId })) }
-              : {}),
+            ...gulfPurchaseItems(),
             discountCode: discountCode.trim() || undefined,
             ...(paymentProvider === "tamara"
               ? {
@@ -911,12 +973,32 @@ export default function StudentSignup({
                     setParentCreds(null);
                   }}
                 />
-                <LabeledInput
-                  label="رقم الهاتف / واتساب *"
-                  dir="ltr"
-                  value={parentPhone}
-                  onChange={setParentPhone}
-                />
+                <div className="text-sm font-tajawal space-y-1.5">
+                  <label htmlFor="parent-phone">رقم الهاتف / واتساب *</label>
+                  <div className="flex gap-2" dir="ltr">
+                    <select
+                      aria-label="دولة رقم الهاتف"
+                      className="h-10 shrink-0 rounded-md border border-input bg-background px-2 text-sm"
+                      value={parentPhoneCountry}
+                      onChange={(event) => setParentPhoneCountry(event.target.value as RegistrationPhoneCountry)}
+                    >
+                      {REGISTRATION_PHONE_COUNTRIES.map((item) => (
+                        <option key={item.code} value={item.code}>
+                          {item.label} +{item.dialCode}
+                        </option>
+                      ))}
+                    </select>
+                    <Input
+                      id="parent-phone"
+                      type="tel"
+                      inputMode="tel"
+                      dir="ltr"
+                      placeholder={selectedPhoneCountry?.example}
+                      value={parentPhone}
+                      onChange={(event) => setParentPhone(event.target.value)}
+                    />
+                  </div>
+                </div>
                 <LabeledInput
                   label="كلمة المرور *"
                   type="password"
@@ -1215,7 +1297,9 @@ export default function StudentSignup({
                             </span>
                             <span className="block text-xs text-muted-foreground mt-1">
                               {mode === "gulf"
-                                ? "اختر مادة واحدة أو أكثر"
+                                ? p.accessScope === "shared_subjects"
+                                  ? "اختر مادة واحدة أو أكثر"
+                                  : "تشمل مادة واحدة من اختيارك"
                                 : p.accessScope === "single_subject"
                                   ? "تشمل مادة واحدة من اختيارك"
                                   : p.accessScope === "shared_subjects"
@@ -1256,7 +1340,7 @@ export default function StudentSignup({
                     <p className="text-sm text-muted-foreground font-tajawal mb-3">
                       {mode === "gulf"
                         ? isSharedSubjectPackage
-                          ? "يمكنك تقسيم الباقة على أكثر من مادة."
+                          ? "اختر مادة واحدة أو أكثر؛ ويمكنك تقسيم الباقة على أكثر من مادة."
                           : "حدد المادة التي يرغب الطالب في دراستها."
                         : isSingleSubjectPackage
                           ? "يمكنك اختيار مادة واحدة فقط ضمن هذه الباقة."
@@ -1366,6 +1450,40 @@ export default function StudentSignup({
                         </span>
                       ))}
                   </div>
+                  <div className="mt-4 space-y-1.5 border-t pt-3 font-tajawal text-sm" aria-live="polite">
+                    {pricePreview.status === "ready" && pricePreview.data ? (
+                      <>
+                        <div className="flex justify-between">
+                          <span>سعر الباقة</span>
+                          <span>{formatArabicMoney(pricePreview.data.originalAmount, pricePreview.data.currency)}</span>
+                        </div>
+                        {pricePreview.data.discountAmount > 0 && (
+                          <div className="flex justify-between text-green-700">
+                            <span>الخصم{pricePreview.data.discount ? ` (${pricePreview.data.discount.code} - ${pricePreview.data.discount.percentage}%)` : ""}</span>
+                            <span>- {formatArabicMoney(pricePreview.data.discountAmount, pricePreview.data.currency)}</span>
+                          </div>
+                        )}
+                        <div className="flex justify-between font-cairo text-base font-bold">
+                          <span>المبلغ النهائي</span>
+                          <span>{formatArabicMoney(pricePreview.data.finalAmount, pricePreview.data.currency)}</span>
+                        </div>
+                      </>
+                    ) : estimatedAmount !== null && selectedPackage ? (
+                      <div className="flex justify-between font-cairo text-base font-bold">
+                        <span>{mode === "gulf" ? "المبلغ النهائي" : "سعر الباقة"}</span>
+                        <span className="flex items-center gap-2">
+                          {pricePreview.status === "loading" && <Loader2 className="h-4 w-4 animate-spin" aria-label="جاري حساب المبلغ" />}
+                          {formatArabicMoney(estimatedAmount, selectedPackage.currency)}
+                        </span>
+                      </div>
+                    ) : null}
+                    {pricePreview.status === "error" && (
+                      <p className="text-destructive">{pricePreview.message}</p>
+                    )}
+                    {mode !== "gulf" && discountCode.trim() && (
+                      <p className="text-muted-foreground">سيُطبَّق كود الخصم على المبلغ عند مراجعة الطلب.</p>
+                    )}
+                  </div>
                 </div>
 
                 {mode === "gulf" ? (
@@ -1387,12 +1505,27 @@ export default function StudentSignup({
                         />
                       </div>
                     </div>
-                    <LabeledInput
-                      label="كود الخصم (اختياري)"
-                      dir="ltr"
-                      value={discountCode}
-                      onChange={setDiscountCode}
-                    />
+                    <div className="flex items-end gap-2">
+                      <div className="flex-1">
+                        <LabeledInput
+                          label="كود الخصم (اختياري)"
+                          dir="ltr"
+                          value={discountCode}
+                          onChange={setDiscountCode}
+                        />
+                      </div>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        disabled={pricePreview.status === "loading" || discountCode.trim() === appliedDiscountCode}
+                        onClick={() => setAppliedDiscountCode(discountCode.trim())}
+                      >
+                        تطبيق
+                      </Button>
+                    </div>
+                    {discountCode.trim() !== appliedDiscountCode && (
+                      <p className="-mt-3 text-xs text-muted-foreground font-tajawal">اضغط "تطبيق" لرؤية المبلغ بعد الخصم.</p>
+                    )}
                     {paymentProvider === "tamara" && (
                       <div>
                         <h3 className="font-cairo font-bold mb-3">

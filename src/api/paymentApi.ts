@@ -18,7 +18,21 @@ export interface GulfPaymentStatusResult {
   completedAt?: string;
 }
 
+export interface RegistrationPricePreview {
+  originalAmount: number;
+  discountAmount: number;
+  finalAmount: number;
+  currency: string;
+  discount: { code: string; percentage: number } | null;
+}
+
 export const paymentApi = {
+  /** The amount a Gulf registration will be charged, with an optional discount code. */
+  previewRegistrationPrice: (body: Omit<GulfCheckoutBody, "provider" | "paymentAddress" | "locale" | "isMobile">) =>
+    apiRequest<{ success: true; data: RegistrationPricePreview }>("/payment/discount/preview", {
+      method: "POST",
+      body: JSON.stringify({ purchaseType: "student_registration", ...body }),
+    }),
   checkout: (body: GulfCheckoutBody, idempotencyKey: string) =>
     apiRequest<{ success: true; data: GulfCheckoutResult }>("/payment/checkout", {
       method: "POST",

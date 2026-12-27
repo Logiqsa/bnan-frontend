@@ -227,6 +227,7 @@ interface UploadResult {
     /** How the uploaded lesson was charged to the classroom's students. */
     lessonUsage?: {
       durationMinutes: number;
+      durationSource?: "video" | "manual" | "video_client";
       chargedStudents: number;
       notChargedStudents: number;
       partiallyChargedStudents: number;

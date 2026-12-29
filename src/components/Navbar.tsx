@@ -61,7 +61,7 @@ const Navbar = ({ inFlow = false }: { inFlow?: boolean }) => {
           </a>
 
           {/* Desktop Links */}
-          <div className="absolute left-1/2 hidden -translate-x-1/2 items-center justify-center gap-5 whitespace-nowrap lg:flex xl:gap-8">
+          <div className="hidden items-center justify-center gap-4 whitespace-nowrap lg:flex xl:absolute xl:left-1/2 xl:-translate-x-1/2 xl:gap-6 2xl:gap-8">
             {navLinks.map((link) => (
               <a
                 key={link.label}

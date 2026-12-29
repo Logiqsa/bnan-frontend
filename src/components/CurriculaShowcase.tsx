@@ -5,6 +5,7 @@ import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { catalogApi, type CurriculumOption } from "@/api/catalogApi";
 import { ApiError } from "@/api/client";
+import { SAUDI_CURRICULUM_ID, SAUDI_CURRICULUM_PATH } from "@/lib/saudiCurriculum";
 import PackagesSection from "@/components/PackagesSection";
 import SectionTitleAccent from "@/components/SectionTitleAccent";
 
@@ -108,10 +109,19 @@ const CurriculaShowcase = () => {
                           {c.description}
                         </p>
                       )}
-                      <Button onClick={() => handleCurriculumSelect(c.id)} className="font-cairo gap-2">
-                        تصفح القسم
-                        <ArrowLeft className="w-4 h-4" />
-                      </Button>
+                      {c.id === SAUDI_CURRICULUM_ID ? (
+                        <Button asChild className="font-cairo gap-2">
+                          <a href={SAUDI_CURRICULUM_PATH} onClick={(e) => { if (e.metaKey || e.ctrlKey || e.shiftKey) return; e.preventDefault(); handleCurriculumSelect(c.id); }}>
+                            تصفح القسم
+                            <ArrowLeft className="w-4 h-4" />
+                          </a>
+                        </Button>
+                      ) : (
+                        <Button onClick={() => handleCurriculumSelect(c.id)} className="font-cairo gap-2">
+                          تصفح القسم
+                          <ArrowLeft className="w-4 h-4" />
+                        </Button>
+                      )}
                     </div>
                   </motion.div>
                 ))}

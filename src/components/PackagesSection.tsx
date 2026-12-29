@@ -5,6 +5,8 @@ import { Button } from "@/components/ui/button";
 import { catalogApi, type PackageOption } from "@/api/catalogApi";
 import { ApiError } from "@/api/client";
 import SectionTitleAccent from "@/components/SectionTitleAccent";
+import { SaudiFaq, SaudiPackages } from "@/components/SaudiCurriculumSections";
+import { SAUDI_CURRICULUM_ID } from "@/lib/saudiCurriculum";
 import { formatArabicMoney } from "@/lib/currencyDisplay";
 
 interface PackagesSectionProps {
@@ -14,7 +16,7 @@ interface PackagesSectionProps {
   onSubscribe: (packageId: string) => void;
 }
 
-const PackagesSection = ({ curriculumLabel, curriculumId, onBack, onSubscribe }: PackagesSectionProps) => {
+const DefaultPackagesSection = ({ curriculumLabel, curriculumId, onBack, onSubscribe }: PackagesSectionProps) => {
   const [packages, setPackages] = useState<PackageOption[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -113,5 +115,23 @@ const PackagesSection = ({ curriculumLabel, curriculumId, onBack, onSubscribe }:
     </div>
   );
 };
+
+const SaudiPackagesSection = ({ onBack }: Pick<PackagesSectionProps, "onBack">) => (
+  <div>
+    <div className="flex items-center justify-end mb-8">
+      <Button variant="ghost" onClick={onBack} className="font-cairo gap-2">
+        <ArrowRight className="w-4 h-4" />
+        رجوع للمناهج
+      </Button>
+    </div>
+    <SaudiPackages />
+    <div className="mt-16">
+      <SaudiFaq />
+    </div>
+  </div>
+);
+
+const PackagesSection = (props: PackagesSectionProps) =>
+  props.curriculumId === SAUDI_CURRICULUM_ID ? <SaudiPackagesSection onBack={props.onBack} /> : <DefaultPackagesSection {...props} />;
 
 export default PackagesSection;

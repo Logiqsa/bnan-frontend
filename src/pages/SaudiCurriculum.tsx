@@ -55,7 +55,7 @@ const SaudiCurriculum = () => {
     : status === "error" ? <p className="py-8 text-center text-destructive">تعذر تحميل البيانات. حدّث الصفحة أو تواصل معنا.</p> : null;
 
   return (
-  <div className="min-h-screen bg-background">
+  <div className="min-h-screen bg-background pt-20">
     <SEO title="حصص عن بعد للمنهج السعودي" description="حصص مباشرة عن بعد في مواد المنهج السعودي للابتدائي والمتوسط والثانوي. تعرّف على باقات الساعات وأسعارها، وسجّل الآن." path="/curricula/saudi" />
     <Navbar />
     <section className="bg-primary text-primary-foreground">

@@ -18,7 +18,7 @@
   ],
   "rewrites": [
     {
-      "source": "/(curricula|curricula/saudi|contact|privacy-policy|terms-and-conditions)",
+      "source": "/(curricula|curricula/saudi|blog|contact|privacy-policy|terms-and-conditions)",
       "destination": "/index.html"
     },
     {
@@ -26,7 +26,7 @@
       "destination": "/index.html"
     },
     {
-      "source": "/(admin|portal|payment|register|courses|my-courses)/(.*)",
+      "source": "/(admin|portal|payment|register|courses|my-courses|blog)/(.*)",
       "destination": "/index.html"
     }
   ]

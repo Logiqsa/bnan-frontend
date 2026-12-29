@@ -5,7 +5,7 @@ import { copyFile, writeFile } from "node:fs/promises";
 
 const SITE_URL = "https://www.bnanacademysa.com";
 const API = (process.env.VITE_API_BASE_URL?.trim() || "https://api.bnanacademysa.com/api/v1").replace(/\/$/, "");
-const STATIC_PATHS = ["/", "/curricula", "/courses", "/register", "/contact", "/privacy-policy", "/terms-and-conditions"];
+const STATIC_PATHS = ["/", "/curricula", "/curricula/saudi", "/courses", "/register", "/contact", "/privacy-policy", "/terms-and-conditions"];
 
 const escapeXml = (value) =>
   value.replace(/[<>&'"]/g, (c) => ({ "<": "&lt;", ">": "&gt;", "&": "&amp;", "'": "&apos;", '"': "&quot;" })[c]);

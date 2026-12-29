@@ -28,6 +28,7 @@ const Navbar = ({ inFlow = false }: { inFlow?: boolean }) => {
     { label: pick("من نحن", "About us"), href: "/#about" },
     { label: pick("المناهج", "Curricula"), href: "/#curricula" },
     { label: pick("الدورات", "Courses"), href: "/courses" },
+    { label: pick("المدونة", "Blog"), href: "/blog" },
     { label: pick("انضم كمعلم", "Join as a teacher"), href: "/#join-teacher" },
     { label: pick("تواصل معنا", "Contact us"), href: "/contact" },
   ];

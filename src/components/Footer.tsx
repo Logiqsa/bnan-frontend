@@ -67,6 +67,8 @@ const Footer = React.forwardRef<HTMLElement>((_, ref) => {
             <ul className="space-y-2">
               {[
                 { label: pick("المناهج", "Curricula"), href: "/#curricula" },
+                { label: pick("المنهج السعودي", "Saudi curriculum"), href: "/curricula/saudi" },
+                { label: pick("المدونة", "Blog"), href: "/blog" },
                 { label: pick("المميزات", "Features"), href: "/#features" },
                 { label: pick("تواصل معنا", "Contact us"), href: "/#contact" },
                 { label: pick("سياسة الخصوصية", "Privacy Policy"), href: "/privacy-policy" },

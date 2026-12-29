@@ -25,6 +25,8 @@ import { lazyPage } from "@/lib/lazyPage";
 // Everything except the home page loads on demand, so visitors do not download the dashboards.
 const AllCurricula = lazyPage(() => import("@/pages/AllCurricula"));
 const SaudiCurriculum = lazyPage(() => import("@/pages/SaudiCurriculum"));
+const Blog = lazyPage(() => import("@/pages/Blog"));
+const BlogPostPage = lazyPage(() => import("@/pages/BlogPost"));
 const AccountTypeSelect = lazyPage(() => import("@/pages/AccountTypeSelect"));
 const StudentSignup = lazyPage(() => import("@/pages/StudentSignup"));
 const PaymentReturnDispatcher = lazyPage(() => import("@/pages/PaymentReturnDispatcher"));
@@ -169,6 +171,8 @@ export default function App() {
                     <Route path="/" element={<HomeOrTamaraReturn />} />
                     <Route path="/curricula/saudi" element={<SaudiCurriculum />} />
                     <Route path="/curricula" element={<AllCurricula />} />
+                    <Route path="/blog" element={<Blog />} />
+                    <Route path="/blog/:slug" element={<BlogPostPage />} />
                     <Route
                       path="/all-curricula"
                       element={<Navigate to="/curricula" replace />}

@@ -17,6 +17,7 @@ const subjects = [
   ["المتوسطة", "لغتي الخالدة، والرياضيات، والعلوم، واللغة الإنجليزية، والدراسات الإسلامية، والدراسات الاجتماعية، والقرآن الكريم، والتجويد، والمهارات الرقمية، واللغة الصينية، والتربية الفنية، والحساب الذهني، والخط."],
   ["الثانوية", "الرياضيات، واللغة الإنجليزية، والدراسات الإسلامية، والكيمياء، والتقنية الرقمية، والحساب الذهني، والخط. وبحسب الصف: الفيزياء، والأحياء، والذكاء الاصطناعي، والأمن السيبراني، ومواد أخرى."],
 ];
+const packageFeatures = ["حصص مباشرة فردية", "يمكن تقسيمها على أكثر من مادة", "مدة الحصة مرنة"];
 const faq: [string, ReactNode][] = [
   ["ما المواد المتاحة في المنهج السعودي؟", <>
     <p>نوفّر حصصًا في المواد الأساسية وغيرها لجميع الصفوف، من الأول الابتدائي إلى الثالث الثانوي:</p>
@@ -80,7 +81,7 @@ const SaudiCurriculum = () => {
               <h3 className="font-cairo text-xl font-bold">{pkg.name}</h3>
               {!!pkg.oldPrice && pkg.oldPrice > pkg.price && <span className="mt-3 text-sm line-through opacity-60">{money(pkg.oldPrice, pkg.currency)}</span>}
               <span className="font-cairo text-3xl font-bold">{money(pkg.price, pkg.currency)}</span>
-              <span className="mb-6 mt-4 flex items-center gap-2 text-sm"><Check className="h-4 w-4 text-secondary" /> يمكن تقسيمها على أكثر من مادة</span>
+              <ul className="mb-6 mt-4 space-y-2 text-sm">{packageFeatures.map((feature) => <li key={feature} className="flex items-center gap-2"><Check className="h-4 w-4 shrink-0 text-secondary" /> {feature}</li>)}</ul>
               <Button asChild variant={pkg.isPopular ? "secondary" : "default"} className="mt-auto w-full font-cairo"><Link to={registerPath(pkg.id)}>اشترك الآن</Link></Button>
             </div>
           ))}

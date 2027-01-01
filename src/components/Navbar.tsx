@@ -85,8 +85,9 @@ const Navbar = ({ inFlow = false }: { inFlow?: boolean }) => {
               <Globe className="h-4 w-4" aria-hidden="true" />
               {isArabic ? "EN" : "عربي"}
             </button>
+            {/* The menu is non-modal: a modal scroll lock sets overflow on <body>, which unsticks the in-flow navbar. */}
             {user ? (
-              <DropdownMenu>
+              <DropdownMenu modal={false}>
                 <DropdownMenuTrigger asChild>
                   <Button variant="ghost" size="sm" className="font-cairo gap-2 text-foreground">
                     <User className="w-4 h-4" />

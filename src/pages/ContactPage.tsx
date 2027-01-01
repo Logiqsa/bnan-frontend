@@ -13,7 +13,7 @@ const ContactPage = () => {
   const contactInfo = [
     ...settings.phones.map((phone) => ({ icon: Phone, title: phone.label || "اتصل بنا", value: phone.value, href: phoneHref(phone.value) })),
     ...settings.emails.map((email) => ({ icon: Mail, title: email.label || "البريد الإلكتروني", value: email.value, href: `mailto:${email.value}` })),
-    { icon: MapPin, title: "العنوان", value: "الرياض، المملكة العربية السعودية", href: undefined },
+    { icon: MapPin, title: "العنوان", value: "مكة المكرمة، المملكة العربية السعودية", href: undefined },
   ];
   return (
     <div className="min-h-screen bg-background">

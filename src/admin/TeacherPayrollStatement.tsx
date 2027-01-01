@@ -26,10 +26,13 @@ const sessionAmount = (
     PayrollStatementTeacher["courses"][number]["sessions"]
   >[number],
   rate: number,
-) =>
-  session.durationHours == null
-    ? null
-    : Math.round((session.durationHours * rate + Number.EPSILON) * 100) / 100;
+  rateType: "hour" | "session" = "hour",
+) => {
+  if (session.durationHours == null) return null;
+  // Per-lesson pay: the duration only decides whether the lesson happened.
+  if (rateType === "session") return session.durationHours > 0 ? rate : 0;
+  return Math.round((session.durationHours * rate + Number.EPSILON) * 100) / 100;
+};
 const dateOnly = (value: string) => {
   const datePart = value.match(/^\d{4}-\d{2}-\d{2}/)?.[0];
   const date = new Date(datePart ? `${datePart}T00:00:00` : value);
@@ -319,7 +322,7 @@ export default function TeacherPayrollStatement({
         const sessions = group.sessions.map((session) => ({
           ...session,
           hourlyRate: rate,
-          amount: sessionAmount(session, rate),
+          amount: sessionAmount(session, rate, group.rateType),
         }));
         const amounts = sessions
           .map((session) => session.amount)
@@ -330,7 +333,9 @@ export default function TeacherPayrollStatement({
           sessions,
           totalAmount: amounts.length
             ? amounts.reduce((sum, amount) => sum + amount, 0)
-            : group.totalHours * rate,
+            : group.rateType === "session"
+              ? 0
+              : group.totalHours * rate,
         };
       }),
     [gradeRates, statement.general.gradeGroups],
@@ -482,7 +487,9 @@ export default function TeacherPayrollStatement({
               <section className="rounded-xl border bg-muted/10 p-4">
                 <div className="mb-3 flex flex-wrap items-end justify-between gap-3">
                   <h3 className="text-lg font-semibold">
-                    أسعار ساعات التعليم الأكاديمي
+                    {statement.general.gradeGroups.some((group) => group.rateType === "session")
+                      ? "أسعار حصص التعليم الأكاديمي"
+                      : "أسعار ساعات التعليم الأكاديمي"}
                   </h3>
                 </div>
                 <div className="grid gap-3 sm:grid-cols-2">
@@ -500,7 +507,7 @@ export default function TeacherPayrollStatement({
                           type="number"
                           min="0"
                           step="0.01"
-                          aria-label={`سعر ساعة ${group.gradeName}`}
+                          aria-label={`سعر ${group.rateType === "session" ? "حصة" : "ساعة"} ${group.gradeName}`}
                           value={
                             gradeRates[group.gradeId] ??
                             String(group.hourlyRate ?? "")

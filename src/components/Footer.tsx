@@ -108,7 +108,7 @@ const Footer = React.forwardRef<HTMLElement>((_, ref) => {
                 </a>
               </li>)}
               <li className="flex items-center gap-2 text-sm font-tajawal text-primary-foreground/60">
-                <MapPin className="w-4 h-4 text-secondary shrink-0" /> {pick("الرياض", "Riyadh")}
+                <MapPin className="w-4 h-4 text-secondary shrink-0" /> {pick("مكة المكرمة", "Makkah")}
               </li>
             </ul>
           </div>

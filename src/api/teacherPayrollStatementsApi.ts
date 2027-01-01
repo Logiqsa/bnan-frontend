@@ -91,6 +91,8 @@ export interface StatementSession {
 export interface AcademicGradeGroup {
   gradeId: string;
   gradeName: string;
+  /** "session": hourlyRate is the price of one lesson (Egyptian curricula). */
+  rateType?: "hour" | "session";
   hourlyRate: number | null;
   totalHours: number;
   totalAmount: number;
